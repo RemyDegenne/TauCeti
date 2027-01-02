@@ -9,7 +9,7 @@ public import TauCeti.Analysis.Convex.Perspective
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
 
 import TauCeti.Analysis.Convex.Deriv
-import TauCeti.MeasureTheory.Integral.Average
+import TauCeti.Analysis.Convex.Integral
 import TauCeti.MeasureTheory.Integral.Bochner.WithDensity
 
 /-!
@@ -89,7 +89,7 @@ theorem mul_map_div_le_integral_div {α : Type*} [MeasurableSpace α] {ν : Meas
     rw [TauCeti.MeasureTheory.integral_withDensity_ofReal hiae hgn, hdiv]
   have hgμ : ∀ᵐ x ∂μ, 0 ≤ g x :=
     (withDensity_absolutelyContinuous ν _).ae_le (hg.mono fun _ hx ↦ hx.le)
-  have hJ := hΦ.map_average_le_of_monotoneOn_Ici hΦm hgμ hμg hμΦ
+  have hJ := hΦ.map_average_le_of_finiteDimensional hgμ hμg hμΦ
   rw [average_eq, average_eq, hμm, hμint, hμΦint] at hJ
   have hJ' : m * Φ (ν.real univ / m) ≤ ∫ x, Φ (g x) / g x ∂ν := by
     rw [mul_comm m, div_eq_inv_mul]

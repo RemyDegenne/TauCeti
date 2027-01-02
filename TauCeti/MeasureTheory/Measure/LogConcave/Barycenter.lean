@@ -7,11 +7,9 @@ module
 
 public import Mathlib.MeasureTheory.Function.EssSup
 public import TauCeti.MeasureTheory.Measure.LogConcave
-import Mathlib.Analysis.Convex.Continuous
 import Mathlib.Analysis.SpecialFunctions.Log.RpowTendsto
 import TauCeti.Algebra.Order.Field.Power
 import TauCeti.Analysis.Convex.Integral
-import TauCeti.Analysis.Convex.Measure
 import TauCeti.MeasureTheory.Integral.Dilation
 import TauCeti.MeasureTheory.Integral.Exp.Decay
 import TauCeti.MeasureTheory.Integral.IntegralEqImproper
@@ -34,10 +32,11 @@ The proof has two steps.
   points `x₁` gives `M ^ (t - 1) ∫ f ≤ t ^ n ∫ f ^ t` for `t ≥ 1`; differentiating at `t = 1`
   gives the bound. This is the argument of Bobkov and Madiman for their entropy bound
   `h(f) ≤ n + log ‖f‖∞⁻¹` for log-concave probability densities.
-* The probability measure proportional to `f μ` is carried by the open convex set
-  `interior (support f)`, which therefore contains its barycenter `b`, and Jensen's inequality
-  for the concave function `log f` there (`ConcaveOn.le_map_integral_of_isOpen`) bounds
-  `log (M / f b)` by the mean of `log (M / f)`, which the entropy bound makes at most `n`.
+* The probability measure proportional to `f μ` is carried by the convex set `support f`, which
+  therefore contains its barycenter `b` (`Convex.integral_mem_of_finiteDimensional`), and Jensen's
+  inequality for the concave function `log f` there
+  (`ConcaveOn.le_map_integral_of_finiteDimensional`) bounds `log (M / f b)` by the mean of
+  `log (M / f)`, which the entropy bound makes at most `n`.
 
 This lower bound on a log-concave density at its barycenter is an input for estimates on sections
 of convex bodies through their barycenter and for the compactness arguments in the construction of
@@ -298,18 +297,18 @@ theorem apply_le_exp_finrank_mul_apply_average (hf : LogConcave f)
   have hint : Integrable (fun y ↦ y) P :=
     (memLp_one_iff_integrable.1 ((Measure.HasLogConcaveDensity.of_withDensity_addHaar hf).memLp_id 1
       ENNReal.one_ne_top)).smul_measure (ENNReal.inv_ne_top.2 hν0)
-  set D := interior (Function.support f)
+  set D := Function.support f
   have hPD : ∀ᵐ y ∂P, y ∈ D := Measure.ae_smul_measure ((ae_withDensity_iff' hf.aemeasurable).2
-    (hf.convex_support.ae_mem_interior.mono fun _ h hy ↦ h hy)) _
+    (ae_of_all _ fun _ ↦ Function.mem_support.2)) _
   have hbP : b = ∫ y, y ∂P := average_eq' ν fun y ↦ y
-  have hb : b ∈ D :=
-    hbP ▸ Convex.integral_mem_of_isOpen hf.convex_support.interior isOpen_interior hPD hint
+  have hb : b ∈ D := hbP ▸ hf.convex_support.integral_mem_of_finiteDimensional hPD hint
   -- `f` is bounded, and positive and finite on `D`.
   have hS : ⨆ y, f y ≠ ∞ := hf.iSup_ne_top h0 htop
   have hfne (y : E) : f y ≠ ∞ := ne_top_of_le_ne_top hS (le_iSup f y)
   set M := (⨆ y, f y).toReal
   set F : E → ℝ := fun y ↦ (f y).toReal
-  have hFpos {y : E} (hy : y ∈ D) : 0 < F y := ENNReal.toReal_pos (interior_subset hy) (hfne y)
+  have hFpos {y : E} (hy : y ∈ D) : 0 < F y :=
+    ENNReal.toReal_pos (Function.mem_support.1 hy) (hfne y)
   have hM : 0 < M := (hFpos hb).trans_le (ENNReal.toReal_mono hS (le_iSup f b))
   -- `u = log (M / F)` is `P`-integrable with integral at most `n`, and `log F = log M - u` on `D`.
   set u : E → ℝ := fun y ↦ Real.log (M / F y)
@@ -318,12 +317,11 @@ theorem apply_le_exp_finrank_mul_apply_average (hf : LogConcave f)
   have hlogF : (fun y ↦ Real.log (F y)) =ᵐ[P] fun y ↦ Real.log M - u y := by
     filter_upwards [hPD] with y hy
     simp only [u, Real.log_div hM.ne' (hFpos hy).ne', sub_sub_cancel]
-  -- Jensen's inequality for the concave function `log F` on the open convex set `D`.
+  -- Jensen's inequality for the concave function `log F` on the convex set `D`.
   have hconc : ConcaveOn ℝ D fun y ↦ Real.log (F y) :=
-    hf.concaveOn_log_toReal hf.convex_support.interior (fun _ hy ↦ interior_subset hy)
-      (fun y _ ↦ hfne y)
-  have hjensen := hconc.le_map_integral_of_isOpen (hconc.continuousOn isOpen_interior)
-    isOpen_interior hPD hint (((integrable_const _).sub huint).congr hlogF.symm)
+    hf.concaveOn_log_toReal hf.convex_support (fun _ ↦ Function.mem_support.1) fun y _ ↦ hfne y
+  have hjensen := hconc.le_map_integral_of_finiteDimensional hPD hint
+    (((integrable_const _).sub huint).congr hlogF.symm)
   rw [integral_congr_ae hlogF, integral_sub (integrable_const _) huint, integral_const,
     probReal_univ, one_smul, ← hbP] at hjensen
   -- Hence `log (M / F b) ≤ n`, that is, `M ≤ e ^ n * F b`.

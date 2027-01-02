@@ -8,12 +8,10 @@ module
 public import Mathlib.Probability.Independence.Basic
 public import TauCeti.Analysis.Matrix.LiebConcavity
 
-import Mathlib.Analysis.Convex.Continuous
 import Mathlib.Analysis.Matrix.MeasurableSpace
 import Mathlib.MeasureTheory.Integral.Prod
 import TauCeti.Analysis.Convex.Integral
 import TauCeti.Analysis.Matrix.Exponential.Trace
-import TauCeti.Analysis.Matrix.PosDef
 import TauCeti.Analysis.Matrix.Trace.Rank
 
 /-!
@@ -52,10 +50,10 @@ and `log` is the logarithm `cfc Real.log` of the continuous functional calculus.
 ## Implementation notes
 
 Lieb's theorem `Matrix.IsHermitian.concaveOn_re_trace_exp_add_cfc_log` is concavity on the
-positive definite matrices, which have empty interior in the space of all complex matrices.
-Precomposing with the Hermitian part `A ↦ (A + Aᴴ) / 2` gives a concave function on an open convex
-set, where Jensen's inequality `ConcaveOn.le_map_integral_of_isOpen` applies. The independent
-summands are integrated out one at a time with Tonelli's theorem, which needs no integrability.
+positive definite matrices, a convex set which is neither open nor closed in the space of all
+complex matrices. Since this space is finite-dimensional, Jensen's inequality
+`ConcaveOn.le_map_integral_of_finiteDimensional` applies on this set. The independent summands are
+integrated out one at a time with Tonelli's theorem, which needs no integrability.
 
 ## References
 
@@ -113,35 +111,14 @@ theorem IsHermitian.integral_re_trace_exp_add_le [IsProbabilityMeasure μ] {H : 
     (hXm : AEMeasurable X μ) (hXi : Integrable (fun ω ↦ NormedSpace.exp (X ω)) μ) :
     ∫ ω, RCLike.re (NormedSpace.exp (H + X ω)).trace ∂μ ≤
       RCLike.re (NormedSpace.exp (H + cfc Real.log (∫ ω, NormedSpace.exp (X ω) ∂μ))).trace := by
-  -- Lieb's function `g`, precomposed with the Hermitian part `P`, is concave on the open set `U`.
-  let P : Matrix n n ℂ →L[ℝ] Matrix n n ℂ :=
-    (selfAdjoint.submodule ℝ (Matrix n n ℂ)).subtypeL ∘L selfAdjointPartL ℝ (Matrix n n ℂ)
-  have hPapply (A : Matrix n n ℂ) : P A = (selfAdjointPartL ℝ (Matrix n n ℂ) A : Matrix n n ℂ) :=
-    Submodule.subtypeL_apply _ _
-  have hP {A : Matrix n n ℂ} (hA : A.IsHermitian) : P A = A := by
-    rw [hPapply, selfAdjointPartL_apply_coe, (isHermitian_iff_isSelfAdjoint.mp hA).star_eq,
-      invOf_two_smul_add_invOf_two_smul]
-  let U : Set (Matrix n n ℂ) := P ⁻¹' {A | A.PosDef}
-  have hU : IsOpen U := by
-    convert isOpen_setOfPred_posDef_selfAdjoint.preimage
-      (selfAdjointPartL ℝ (Matrix n n ℂ)).continuous using 1
-    ext A
-    simp [U, hPapply]
-  let g : Matrix n n ℂ → ℝ := fun A ↦ RCLike.re (NormedSpace.exp (H + cfc Real.log A)).trace
-  have hg : ConcaveOn ℝ U (g ∘ P) :=
-    hH.concaveOn_re_trace_exp_add_cfc_log.comp_linearMap P.toLinearMap
-  -- Along `exp X`, which takes values in `U`, the function `g ∘ P` is `Tr exp (H + X)`.
-  have hmem : ∀ᵐ ω ∂μ, NormedSpace.exp (X ω) ∈ U :=
-    hX.mono fun ω hω ↦ by simpa [U, hP hω.exp] using hω.posDef_exp
-  have hgX : ∀ᵐ ω ∂μ, (g ∘ P) (NormedSpace.exp (X ω)) =
-      RCLike.re (NormedSpace.exp (H + X ω)).trace :=
-    hX.mono fun ω hω ↦ by simp [g, hP hω.exp, hω.cfc_log_exp]
-  have hint : P (∫ ω, NormedSpace.exp (X ω) ∂μ) = ∫ ω, NormedSpace.exp (X ω) ∂μ := by
-    rw [← P.integral_comp_comm hXi]
-    exact integral_congr_ae (hX.mono fun ω hω ↦ hP hω.exp)
-  have hJ := hg.le_map_integral_of_isOpen (ConcaveOn.continuousOn hU hg) hU hmem hXi
-    ((hH.integrable_re_trace_exp_add hX hXm hXi).congr (hgX.mono fun _ h ↦ h.symm))
-  rwa [integral_congr_ae hgX, Function.comp_apply, hint] at hJ
+  have hlog : ∀ᵐ ω ∂μ, RCLike.re (NormedSpace.exp (H + X ω)).trace =
+      RCLike.re (NormedSpace.exp (H + cfc Real.log (NormedSpace.exp (X ω)))).trace :=
+    hX.mono fun ω hω ↦ by rw [hω.cfc_log_exp]
+  rw [integral_congr_ae hlog]
+  -- Jensen's inequality for Lieb's concave function, along the positive definite matrices `exp X`.
+  exact hH.concaveOn_re_trace_exp_add_cfc_log.le_map_integral_of_finiteDimensional
+    (hX.mono fun _ hω ↦ hω.posDef_exp) hXi
+    ((hH.integrable_re_trace_exp_add hX hXm hXi).congr hlog)
 
 end Matrix
 

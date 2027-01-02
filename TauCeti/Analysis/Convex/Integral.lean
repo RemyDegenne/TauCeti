@@ -25,6 +25,7 @@ import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 import Mathlib.MeasureTheory.Measure.Haar.Unique
 import TauCeti.Algebra.Order.Interval.Set.Group
 import TauCeti.Analysis.CompletelyMonotone.Power
+import TauCeti.Analysis.Convex.Cone.Integral
 import TauCeti.Analysis.Convex.Function.Basic
 import TauCeti.Analysis.Convex.Monotone
 import TauCeti.Analysis.Convex.Subdifferential.Nonempty
@@ -47,10 +48,18 @@ Jensen's inequality also holds on an *open* convex set `s` for a function contin
 (`ConcaveOn.le_map_integral_of_isOpen`): the integral of `f` then lies in `s` itself
 (`Convex.integral_mem_of_isOpen`), and the function has a supporting affine function there
 (`ConcaveOn.exists_continuousLinearMap_le_add`). The set `s` must be open in the ambient space
-`E`. A convex cone that is open only within a subspace, such as the positive definite matrices
-among the Hermitian ones, is handled through its preimage under a continuous linear projection
-onto that subspace, such as the Hermitian part. This covers functions like the matrix logarithm,
-which have no continuous extension to the boundary of the cone.
+`E`.
+
+If `E` is finite-dimensional, no topological hypothesis is needed. The integral of `f` lies in
+every convex set that contains almost all values of `f`
+(`Convex.integral_mem_of_finiteDimensional`), and Jensen's inequality holds for every function
+convex on `s` (`ConvexOn.map_average_le_of_finiteDimensional`). This covers convex cones that are
+neither open nor closed, such as the positive definite matrices in the space of all matrices, and
+functions like the matrix logarithm, which have no continuous extension to the boundary of the
+cone. Both statements fail in infinite dimension. Let `f n = e n` for an orthonormal sequence `e`
+of a Hilbert space, where `n ≥ 1` has probability `2⁻ⁿ`. The mean `∑ₙ 2⁻ⁿ e n` is not in the linear
+span of the vectors `e n`, which is a convex set. Hence some linear function, necessarily
+discontinuous, vanishes at every `e n` and is equal to `1` at the mean.
 
 On an open convex set, equality holds in Jensen's inequality exactly when some supporting affine
 function `y ↦ g m + ℓ (y - m)` of `g` at the mean `m = ∫ f` agrees with `g ∘ f` almost everywhere
@@ -83,6 +92,12 @@ functional (`geometric_hahn_banach_open_point`). Integrating a supporting affine
 at `∫ f` (`ConcaveOn.exists_continuousLinearMap_le_add`, from
 `TauCeti.Analysis.Convex.Subdifferential.Nonempty`) gives the inequality.
 
+In finite dimension, `∫ f ∈ s` is Richter's theorem
+(`MeasureTheory.exists_finset_integral_eq_sum_smul`, from `TauCeti.Analysis.Convex.Cone.Integral`)
+for the function `x ↦ (f x, 1)` with values in `E × ℝ`: it writes `(∫ f, 1)` as a finite sum of
+the vectors `w x • (f x, 1)` with `w x > 0` and `f x ∈ s`, so the weights `w x` add up to `1`.
+Jensen's inequality is this statement for the epigraph of `g`, which is a convex set of `E × ℝ`.
+
 The semicontinuous statements, their order and their proofs are adapted from Mathlib's
 `Mathlib/Analysis/Convex/Integral.lean` (`ConvexOn.average_mem_epigraph`,
 `ConcaveOn.average_mem_hypograph`, `ConvexOn.map_average_le`, `ConvexOn.map_set_average_le`,
@@ -105,6 +120,13 @@ semicontinuity through `lowerSemicontinuousOn_iff_isClosed_epigraph` and
 * `ConvexOn.map_integral_le_of_isOpen`, `ConcaveOn.le_map_integral_of_isOpen`: Jensen's
   inequality for integrals against a probability measure, for functions convex (or concave) and
   continuous on an open convex set.
+* `Convex.integral_mem_of_finiteDimensional`, `Convex.average_mem_of_finiteDimensional`: in a
+  finite-dimensional space, an integral against a probability measure, or an average over a finite
+  nonzero measure, of a function with values almost everywhere in a convex set lies in that set.
+* `ConvexOn.map_average_le_of_finiteDimensional`, `ConvexOn.map_integral_le_of_finiteDimensional`,
+  `ConcaveOn.le_map_average_of_finiteDimensional` and
+  `ConcaveOn.le_map_integral_of_finiteDimensional`: Jensen's inequality for functions convex (or
+  concave) on any convex set of a finite-dimensional space.
 * `Real.rpow_average_le_average_rpow`: Jensen's inequality for the powers `x ↦ x ^ p` with `p ≤ 0`
   or `1 ≤ p`.
 * `ConvexOn.map_integral_eq_integral_comp_iff_of_continuousAt`,
@@ -137,6 +159,19 @@ semicontinuity through `lowerSemicontinuousOn_iff_isClosed_epigraph` and
   Springer, 2016, Propositions 1.2.11 and 1.2.12.
 * G. H. Hardy, J. E. Littlewood and G. Pólya, *Inequalities*, 2nd ed., Cambridge University
   Press, 1952, Theorem 90, p. 74 (the equality case).
+* R. M. Dudley, *Real Analysis and Probability*, Cambridge University Press, 2002, Theorem 10.2.6
+  (finite dimension).
+
+## Provenance
+
+Adapted from LMLExplore (https://github.com/LeanMachineLearning/LMLExplore), commit
+`cfea14054091173f5a8178327b47a4b3918f5b0e`, Apache 2.0, Copyright (c) 2026 LMLExplore contributors:
+file `LMLExplore/Analysis/Convex/Integral.lean`, the statements of
+`Convex.integral_mem_of_finiteDimensional` and `Convex.average_mem_of_finiteDimensional`. That file
+credits `Clerico2025Optimality/ForLMLExplore/Analysis/Convex/MeanHull.lean` in
+`RemyDegenne/Clerico2025Optimality` at commit `f7d0286826ba7fa71e003c4fc23028230e5e2140`. The proof
+there is an induction on the dimension of the convex set. Here the result is deduced from Richter's
+theorem.
 -/
 
 public section
@@ -283,6 +318,77 @@ theorem ConvexOn.map_integral_le_of_isOpen [IsProbabilityMeasure μ] (hg : Conve
     (hgi : Integrable (g ∘ f) μ) : g (∫ x, f x ∂μ) ≤ ∫ x, g (f x) ∂μ := by
   simpa [integral_neg] using hg.neg.le_map_integral_of_isOpen hgc.neg hso hfs hfi hgi.neg
 
+/-! ### Means and Jensen's inequality in finite dimension -/
+
+section FiniteDimensional
+
+omit [CompleteSpace E]
+
+variable [FiniteDimensional ℝ E]
+
+/-- In a finite-dimensional space, the integral of an integrable function against a probability
+measure lies in every convex set that contains almost all of its values. In infinite dimension,
+see `Convex.integral_mem` for closed sets and `Convex.integral_mem_of_isOpen` for open sets. -/
+theorem Convex.integral_mem_of_finiteDimensional [IsProbabilityMeasure μ] (hs : Convex ℝ s)
+    (hfs : ∀ᵐ x ∂μ, f x ∈ s) (hfi : Integrable f μ) : ∫ x, f x ∂μ ∈ s := by
+  have : CompleteSpace E := FiniteDimensional.completeSpace ℝ E
+  -- Apply Richter's theorem to `x ↦ (f x, 1)`. In the last coordinate, the weights add up to `1`.
+  obtain ⟨t, hts, -, w, hw, h⟩ := exists_finset_integral_eq_sum_smul
+    (v := fun x ↦ (f x, (1 : ℝ))) (Y := {x | f x ∈ s}) hfs
+  rw [integral_pair hfi (integrable_const _)] at h
+  simp only [integral_const, probReal_univ, Prod.smul_mk, smul_eq_mul, mul_one, Prod.ext_iff,
+    Prod.fst_sum, Prod.snd_sum] at h
+  rw [h.1]
+  exact hs.sum_mem (fun x hx ↦ (hw x hx).le) h.2.symm fun x hx ↦ hts hx
+
+/-- In a finite-dimensional space, the average of an integrable function over a finite nonzero
+measure lies in every convex set, closed or not, that contains almost all of its values. -/
+theorem Convex.average_mem_of_finiteDimensional [IsFiniteMeasure μ] [NeZero μ] (hs : Convex ℝ s)
+    (hfs : ∀ᵐ x ∂μ, f x ∈ s) (hfi : Integrable f μ) : ⨍ x, f x ∂μ ∈ s :=
+  hs.integral_mem_of_finiteDimensional (Measure.ae_smul_measure hfs _) hfi.to_average
+
+/-- **Jensen's inequality** in finite dimension: if `g` is convex on a convex set `s` of a
+finite-dimensional space, `μ` is a finite nonzero measure and `f` sends `μ`-almost every point to
+`s`, then the value of `g` at the average of `f` is at most the average of `g ∘ f`, provided both
+`f` and `g ∘ f` are integrable. No continuity of `g` and no topological property of `s` is
+assumed. -/
+theorem ConvexOn.map_average_le_of_finiteDimensional [IsFiniteMeasure μ] [NeZero μ]
+    (hg : ConvexOn ℝ s g) (hfs : ∀ᵐ x ∂μ, f x ∈ s) (hfi : Integrable f μ)
+    (hgi : Integrable (g ∘ f) μ) : g (⨍ x, f x ∂μ) ≤ ⨍ x, g (f x) ∂μ := by
+  have : CompleteSpace E := FiniteDimensional.completeSpace ℝ E
+  have h := hg.convex_epigraph.average_mem_of_finiteDimensional
+    (hfs.mono fun _ hx ↦ ⟨hx, le_rfl⟩) (hfi.prodMk hgi)
+  rw [average_pair hfi hgi] at h
+  exact h.2
+
+/-- **Jensen's inequality** in finite dimension: if `g` is concave on a convex set `s` of a
+finite-dimensional space, `μ` is a finite nonzero measure and `f` sends `μ`-almost every point to
+`s`, then the average of `g ∘ f` is at most the value of `g` at the average of `f`, provided both
+`f` and `g ∘ f` are integrable. No continuity of `g` and no topological property of `s` is
+assumed. -/
+theorem ConcaveOn.le_map_average_of_finiteDimensional [IsFiniteMeasure μ] [NeZero μ]
+    (hg : ConcaveOn ℝ s g) (hfs : ∀ᵐ x ∂μ, f x ∈ s) (hfi : Integrable f μ)
+    (hgi : Integrable (g ∘ f) μ) : ⨍ x, g (f x) ∂μ ≤ g (⨍ x, f x ∂μ) := by
+  simpa using hg.neg.map_average_le_of_finiteDimensional hfs hfi hgi.neg
+
+/-- **Jensen's inequality** in finite dimension for a probability measure: if `g` is convex on a
+convex set `s` of a finite-dimensional space and `f` sends `μ`-almost every point to `s`, then
+`g (∫ f) ≤ ∫ g ∘ f`, provided both `f` and `g ∘ f` are integrable. -/
+theorem ConvexOn.map_integral_le_of_finiteDimensional [IsProbabilityMeasure μ]
+    (hg : ConvexOn ℝ s g) (hfs : ∀ᵐ x ∂μ, f x ∈ s) (hfi : Integrable f μ)
+    (hgi : Integrable (g ∘ f) μ) : g (∫ x, f x ∂μ) ≤ ∫ x, g (f x) ∂μ := by
+  simpa only [average_eq_integral] using hg.map_average_le_of_finiteDimensional hfs hfi hgi
+
+/-- **Jensen's inequality** in finite dimension for a probability measure: if `g` is concave on a
+convex set `s` of a finite-dimensional space and `f` sends `μ`-almost every point to `s`, then
+`∫ g ∘ f ≤ g (∫ f)`, provided both `f` and `g ∘ f` are integrable. -/
+theorem ConcaveOn.le_map_integral_of_finiteDimensional [IsProbabilityMeasure μ]
+    (hg : ConcaveOn ℝ s g) (hfs : ∀ᵐ x ∂μ, f x ∈ s) (hfi : Integrable f μ)
+    (hgi : Integrable (g ∘ f) μ) : ∫ x, g (f x) ∂μ ≤ g (∫ x, f x ∂μ) := by
+  simpa only [average_eq_integral] using hg.le_map_average_of_finiteDimensional hfs hfi hgi
+
+end FiniteDimensional
+
 /-! ### Jensen's inequality for real powers -/
 
 /-- **Jensen's inequality for real powers.** For `p ≤ 0` or `1 ≤ p` and a function `f` positive
@@ -302,9 +408,7 @@ theorem Real.rpow_average_le_average_rpow {α : Type*} {m0 : MeasurableSpace α}
       rcases hp with hp | hp
       · simpa using (TauCeti.isCompletelyMonotoneOnIoi_rpow_neg (neg_nonneg.2 hp)).convexOn
       · exact (convexOn_rpow hp).subset Ioi_subset_Ici_self (convex_Ioi 0)
-    -- the average is the integral against the normalised measure
-    exact hconv.map_integral_le_of_isOpen (continuousOn_id.rpow_const fun x hx ↦ .inl hx.ne')
-      isOpen_Ioi (Measure.ae_smul_measure hf _) hfi.to_average hfp.to_average
+    exact hconv.map_average_le_of_finiteDimensional hf hfi hfp
   · have h0 : ⨍ x, f x ∂μ = 0 := by rw [average_eq, integral_undef hfi, smul_zero]
     rwa [h0, zero_rpow hp0]
 

@@ -68,8 +68,7 @@ theorem integral_log_isEstimator_one_le_log_integral [SigmaFinite p] (hqp : q �
     filter_upwards [ae_forall_isWeight_pos hqp hX] with ω hω
     exact isEstimator_one_pos hk fun i _ ↦ hω i
   rw [← hmean]
-  exact strictConcaveOn_log_Ioi.concaveOn.le_map_integral_of_isOpen
-    (Real.continuousOn_log.mono fun _ hx ↦ (Set.mem_Ioi.1 hx).ne') isOpen_Ioi hMpos hM
+  exact strictConcaveOn_log_Ioi.concaveOn.le_map_integral_of_finiteDimensional hMpos hM
     (integrable_log_isEstimator_one hX hlog k)
 
 /-- **The mean logarithm of the average weight lies below the log-mass of the target.** For a
