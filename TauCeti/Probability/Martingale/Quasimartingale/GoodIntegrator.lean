@@ -37,9 +37,12 @@ topology, the filtration is right-continuous and the measure is finite.
 
 * `ContinuousLinearMap.IsGoodIntegrator.exists_isStoppingTime_isQuasimartingale`: a strongly adapted
   good integrator with right-continuous paths, almost surely bounded on `[⊥, T]` by a constant, is
-  locally a quasimartingale.
-* `IsGoodIntegrator.exists_isStoppingTime_isQuasimartingale_stoppedProcessBefore`: the
-  statement for strongly adapted càdlàg good integrators, not necessarily bounded.
+  locally a quasimartingale on `[⊥, T]`: stopped at `ρ ∧ T`, it is a quasimartingale, for a stopping
+  time `ρ` such that the event `ρ ≤ T` has arbitrarily small measure.
+* `IsGoodIntegrator.exists_isStoppingTime_isQuasimartingale_stoppedProcessBefore`:
+  for a strongly adapted càdlàg good integrator `X`, not necessarily bounded, there is in addition a
+  stopping time `τ`, with `τ ≤ T` on an event of arbitrarily small measure, such that
+  `(X - X ⊥)^{τ-}` is bounded, and the same holds for this process on `[⊥, T]`.
 
 For a real process, the integrands with values in the dual of `ℝ` may be replaced by real integrands
 paired by multiplication, by `ContinuousLinearMap.isGoodIntegrator_id_iff_mul`.

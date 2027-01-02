@@ -50,7 +50,7 @@ the norm of the process is at most `a`, and which can only occur by a time `t` i
 almost surely the norm at time `⊥` is at most `a + c` and the paths have left values and jumps of
 norm at most `c` on `(⊥, T]`. Then there is a stopping time `ρ` before which the norm is at most
 `a`, which can only occur by time `T` if the norm reaches `a` by time `T`, and such that almost
-surely the norm is at most `a + c` up to and including `ρ`, and up to time `T`
+surely the norm is at most `a + c` up to and including `ρ ∧ T`
 (`MeasureTheory.StronglyAdapted.exists_isStoppingTime_norm_le_add`). These statements only assert
 that `ρ` exists. The proof takes the infimum of the times at which the norm exceeds `a`; that this
 specific hitting time is a stopping time is
@@ -91,12 +91,16 @@ least element, but time is second countable there.
   adapted right-continuous process is at most a given level, and which can only occur once the norm
   has reached that level.
 * `MeasureTheory.StronglyAdapted.exists_isStoppingTime_norm_le_add`: under the same assumptions,
-  existence of such a stopping time up to and including which the norm is almost surely bounded,
-  when, almost surely, the initial value is bounded and the path has left values on `(⊥, T]` and
-  jumps from them of bounded norm.
-* `MeasureTheory.StronglyAdapted.exists_isStoppingTime_sq_norm_le`: if moreover the measure is
-  finite and the process almost surely vanishes at `⊥`, an integrable bound on its squared norm up
-  to a stopping time, in terms of the probability of reaching the level.
+  and when, almost surely, the initial value is bounded and the path has left values on `(⊥, T]` and
+  jumps from them of bounded norm, existence of a stopping time `ρ` before which the norm is at most
+  a given level, which can only occur by time `T` if the norm has reached that level by then, and
+  such that the norm is almost surely bounded up to and including `ρ ∧ T`.
+* `MeasureTheory.StronglyAdapted.exists_isStoppingTime_sq_norm_le`: for second countable time, a
+  right-continuous filtration, a finite measure and a strongly adapted right-continuous process
+  which almost surely vanishes at `⊥` and has such left values and jumps on `(⊥, T]`, existence of a
+  stopping time `ρ` and of an integrable bound on the squared norm up to and including `ρ ∧ T`,
+  whose integral is controlled by the measure of the event that a given level is reached by time
+  `T`.
 
 ## References
 
