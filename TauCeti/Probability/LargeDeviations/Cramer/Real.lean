@@ -6,7 +6,6 @@ Authors: The Tau Ceti contributors
 module
 
 public import TauCeti.Probability.LargeDeviations.LegendreRate
-import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLogExp
 import TauCeti.Analysis.SpecialFunctions.Log.ENNRealLog.Basic
 import TauCeti.Probability.LargeDeviations.Chernoff
 import TauCeti.Probability.LargeDeviations.Cramer.LowerBound
@@ -28,8 +27,9 @@ principle gives the upper bound only. For the lower bound there are two cases.
 * If `I` is finite at some point beyond `x`, then `inf_{y > x} I y ≤ I x` as `I` is convex, and the
   bound for the open half-line `(x, ∞)` is enough.
 * Otherwise `ν` has no mass beyond `x`, by Chernoff's bound for one observation. Then `x` is an
-  essential upper bound of `ν`, `P(M_n ≥ x) ≥ ν {x} ^ (n + 1)`, and `I x ≥ -log ν {x}`, by letting
-  the slope tend to `∞`. If `ν {x} = 0`, both sides of the limit are `-∞`.
+  essential upper bound of `ν`, `P(M_n ≥ x) ≥ ν {x} ^ (n + 1)`, and `I x ≥ -log ν {x}`
+  (`MeasureTheory.Measure.neg_legendreRate_logMGF_le_log_measure`). If `ν {x} = 0`, both sides of
+  the limit are `-∞`.
 
 ## Main results
 
@@ -69,43 +69,6 @@ theorem hasLDP_sampleMeanLaw_real (ν : Measure ℝ) (hν : ν univ ≤ 1) :
     neg_biInf_legendreRate_le_liminf_sampleMeanLaw hG
   upper_bound F _ := limsup_coe_mul_log_sampleMeanLaw_le ν hν F
 
-/-- At a point beyond which `ν` has no mass, the Cramér rate is at least `-log ν {x}`: the moments
-`∫ exp (t (y - x)) dν(y)` tend to `ν {x}` as `t → ∞`. -/
-private theorem neg_legendreRate_le_log_measure_Ici {ν : Measure ℝ} [IsFiniteMeasure ν] {x : ℝ}
-    (hx : ν (Ioi x) = 0) : -(legendreRate ν.logMGF x : EReal) ≤ ENNReal.log (ν (Ici x)) := by
-  have hae : ∀ᵐ y ∂ν, y ≤ x := by
-    rw [ae_iff]
-    simpa [Ioi] using hx
-  have hle (t : ℕ) : -(legendreRate ν.logMGF x : EReal) ≤
-      ENNReal.log (∫⁻ y, ENNReal.ofReal (Real.exp (t * (y - x))) ∂ν) := by
-    refine EReal.neg_le.1 (le_trans ?_ (sub_le_coe_legendreRate ν.logMGF (t : ℝ) x))
-    have h : ∫⁻ y, ENNReal.ofReal (Real.exp ⟪(t : ℝ), y⟫) ∂ν =
-        ENNReal.ofReal (Real.exp (t * x / 1)) *
-          ∫⁻ y, ENNReal.ofReal (Real.exp (t * (y - x))) ∂ν := by
-      rw [← lintegral_const_mul _ (by fun_prop)]
-      refine lintegral_congr fun y ↦ ?_
-      rw [← ENNReal.ofReal_mul (Real.exp_pos _).le, ← Real.exp_add, Real.inner_apply]
-      ring_nf
-    have hlog := ENNReal.coe_mul_log_ofReal_exp_div_mul one_pos (t * x)
-      (∫⁻ y, ENNReal.ofReal (Real.exp (t * (y - x))) ∂ν)
-    simp only [NNReal.coe_one, EReal.coe_one, one_mul] at hlog
-    rw [logMGF_def, h, hlog, Real.inner_apply, EReal.sub_add_cancel_left]
-  have hlim : Tendsto (fun t : ℕ ↦ ∫⁻ y, ENNReal.ofReal (Real.exp (t * (y - x))) ∂ν) atTop
-      (𝓝 (∫⁻ y, (Ici x).indicator 1 y ∂ν)) := by
-    refine tendsto_lintegral_of_dominated_convergence (fun _ ↦ 1) (fun _ ↦ by fun_prop)
-      (fun t ↦ ?_) (by simp) ?_
-    · filter_upwards [hae] with y hy
-      exact ENNReal.ofReal_le_one.2 (Real.exp_le_one_iff.2
-        (mul_nonpos_of_nonneg_of_nonpos t.cast_nonneg (sub_nonpos.2 hy)))
-    · filter_upwards [hae] with y hy
-      rcases hy.eq_or_lt with rfl | hy
-      · simp
-      · have h : Tendsto (fun t : ℕ ↦ (t : ℝ) * (y - x)) atTop atBot :=
-          tendsto_natCast_atTop_atTop.atTop_mul_const_of_neg (sub_neg.2 hy)
-        simpa [hy.not_ge] using ENNReal.tendsto_ofReal (Real.tendsto_exp_atBot.comp h)
-  rw [lintegral_indicator_one measurableSet_Ici] at hlim
-  exact ge_of_tendsto' ((ENNReal.continuous_log.tendsto _).comp hlim) hle
-
 /-- **The Cramér–Chernoff limit.** For an integrable probability law `ν` on `ℝ` and `x` at least its
 mean, the probabilities that the mean `M_n` of `n + 1` independent observations is at least `x`
 satisfy `(n + 1)⁻¹ log P(M_n ≥ x) → -legendreRate ν.logMGF x`. -/
@@ -138,7 +101,12 @@ theorem tendsto_log_sampleMeanLaw_Ici (ν : Measure ℝ) [IsProbabilityMeasure �
     rw [h _ (hu k)] at hC
     simpa using hC
   refine le_liminf_of_le (by isBoundedDefault) (.of_forall fun n ↦ ?_)
-  refine (neg_legendreRate_le_log_measure_Ici hzero).trans ?_
+  have hone : -(legendreRate ν.logMGF x : EReal) ≤ ENNReal.log (ν (Ici x)) := by
+    have hae : ∀ᵐ y ∂ν, ⟪(1 : ℝ), y⟫ ≤ ⟪(1 : ℝ), x⟫ := by
+      filter_upwards [measure_eq_zero_iff_ae_notMem.1 hzero] with y hy
+      simpa using hy
+    simpa [Ici_def] using neg_legendreRate_logMGF_le_log_measure hae
+  refine hone.trans ?_
   have hn : ((n + 1 : ℕ) : ℝ) ≠ 0 := by positivity
   calc ENNReal.log (ν (Ici x))
       = (((n + 1 : ℕ) : ℝ)⁻¹ : ℝ) * ENNReal.log (ν (Ici x) ^ (n + 1)) := by

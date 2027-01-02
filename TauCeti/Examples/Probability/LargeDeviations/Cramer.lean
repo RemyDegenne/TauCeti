@@ -135,11 +135,8 @@ theorem not_tendsto_log_sampleMeanLaw_Ici_dirac :
     refine le_antisymm prob_le_one ?_
     refine le_trans ?_ (Measure.pow_measure_le_sampleMeanLaw_of_convex _ (convex_Ici _) n)
     simp
-  have hrate : legendreRate (Measure.dirac (0 : ℝ)).logMGF (-1) = ∞ := by
-    refine ENNReal.eq_top_of_forall_nnreal_le fun r ↦ ?_
-    refine EReal.coe_ennreal_le_coe_ennreal_iff.1 ?_
-    refine le_trans (le_of_eq ?_) (sub_le_coe_legendreRate _ (-r : ℝ) (-1))
-    simp [Measure.logMGF_def, EReal.coe_nnreal_eq_coe_real]
+  have hrate : legendreRate (Measure.dirac (0 : ℝ)).logMGF (-1) = ∞ :=
+    Measure.legendreRate_logMGF_eq_top_of_measure_eq_zero (v := -1) (by simp)
   simp only [hmass, hrate, ENNReal.log_one, mul_zero]
   intro h
   simpa using tendsto_nhds_unique h tendsto_const_nhds

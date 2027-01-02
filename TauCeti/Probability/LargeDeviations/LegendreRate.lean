@@ -93,6 +93,11 @@ subject to the truncation at zero.
   `MeasureTheory.Measure.legendreRate_logMGF_integral`: Jensen's inequality
   `⟪t, m⟫ ≤ ν.logMGF t` at the mean `m` of an integrable probability law, so that its Cramér
   rate vanishes at `m`.
+* `MeasureTheory.Measure.neg_legendreRate_logMGF_le_log_measure`,
+  `MeasureTheory.Measure.legendreRate_logMGF_eq_top_of_measure_eq_zero`: for a finite measure `ν`,
+  if the linear functional `⟪v, ·⟫` is `ν`-almost everywhere at most its value at `x`, then the
+  Cramér rate at `x` is at least `-log ν {y | ⟪v, x⟫ ≤ ⟪v, y⟫}`, and it is `∞` if this half-space
+  has measure `0`.
 * `MeasureTheory.Measure.logMGF_sampleMeanLaw_smul`: the logarithmic moment generating
   function of a sample mean at a scaled argument.
 * `MeasureTheory.Measure.pow_measure_le_sampleMeanLaw_of_convex`: `ν.sampleMeanLaw n` gives a convex
@@ -108,6 +113,14 @@ subject to the truncation at zero.
   Springer, 1998, Lemmas 2.2.5, 2.2.20 and 2.2.31, and (2.2.11)–(2.2.12).
 * O. Kallenberg, *Foundations of Modern Probability*, third edition, Springer, 2021,
   Theorem 24.3.
+
+## Provenance
+
+`MeasureTheory.Measure.legendreRate_logMGF_eq_top_of_measure_eq_zero` is, on inner product spaces,
+the statement `LMLExplore.rateFunction_eq_top_of_ae_le` for real random variables of LMLExplore
+(https://github.com/LeanMachineLearning/LMLExplore), commit
+`cfea14054091173f5a8178327b47a4b3918f5b0e`, Apache 2.0, Copyright (c) 2026 LMLExplore contributors,
+file `LMLExplore/Probability/Moments/RateFunction.lean`.
 
 The goodness argument follows `CKMA.isGoodRateFunction_cramerRate` in lean-CKMA
 (<https://github.com/bjbraams/lean-CKMA>), file
@@ -362,6 +375,52 @@ theorem logMGF_eq_cgf_id {μ : Measure ℝ} [NeZero μ] {t : ℝ}
     μ.logMGF t = ProbabilityTheory.cgf id μ t := by
   rw [logMGF_eq_cgf (by simpa [RCLike.inner_apply, mul_comm] using ht)]
   simp [ProbabilityTheory.cgf, ProbabilityTheory.mgf, RCLike.inner_apply, mul_comm]
+
+/-- **The Cramér rate at an essential upper bound.** Let `ν` be a finite measure. If a linear
+functional `⟪v, ·⟫` is `ν`-almost everywhere at most its value at `x`, then the Cramér rate at `x`
+is at least `-log ν {y | ⟪v, x⟫ ≤ ⟪v, y⟫}`. -/
+theorem neg_legendreRate_logMGF_le_log_measure [IsFiniteMeasure ν] {v x : E}
+    (h : ∀ᵐ y ∂ν, ⟪v, y⟫ ≤ ⟪v, x⟫) :
+    -(legendreRate ν.logMGF x : EReal) ≤ ENNReal.log (ν {y | ⟪v, x⟫ ≤ ⟪v, y⟫}) := by
+  -- The bound of the transform at the parameter `t • v`.
+  have hle (t : ℕ) : -(legendreRate ν.logMGF x : EReal) ≤
+      ENNReal.log (∫⁻ y, ENNReal.ofReal (Real.exp (t * (⟪v, y⟫ - ⟪v, x⟫))) ∂ν) := by
+    refine EReal.neg_le.1 (le_trans ?_ (sub_le_coe_legendreRate ν.logMGF ((t : ℝ) • v) x))
+    have hint : ∫⁻ y, ENNReal.ofReal (Real.exp ⟪(t : ℝ) • v, y⟫) ∂ν =
+        ENNReal.ofReal (Real.exp (t * ⟪v, x⟫ / 1)) *
+          ∫⁻ y, ENNReal.ofReal (Real.exp (t * (⟪v, y⟫ - ⟪v, x⟫))) ∂ν := by
+      rw [← lintegral_const_mul _ (by fun_prop)]
+      refine lintegral_congr fun y ↦ ?_
+      rw [← ENNReal.ofReal_mul (Real.exp_pos _).le, ← Real.exp_add, real_inner_smul_left]
+      ring_nf
+    have hlog := ENNReal.coe_mul_log_ofReal_exp_div_mul one_pos (t * ⟪v, x⟫)
+      (∫⁻ y, ENNReal.ofReal (Real.exp (t * (⟪v, y⟫ - ⟪v, x⟫))) ∂ν)
+    simp only [NNReal.coe_one, EReal.coe_one, one_mul] at hlog
+    rw [logMGF_def, hint, hlog, real_inner_smul_left, EReal.sub_add_cancel_left]
+  -- As `t → ∞` the exponential moments tend to the measure of the half-space.
+  have hlim : Tendsto (fun t : ℕ ↦ ∫⁻ y, ENNReal.ofReal (Real.exp (t * (⟪v, y⟫ - ⟪v, x⟫))) ∂ν)
+      atTop (𝓝 (∫⁻ y, {y | ⟪v, x⟫ ≤ ⟪v, y⟫}.indicator 1 y ∂ν)) := by
+    refine tendsto_lintegral_of_dominated_convergence (fun _ ↦ 1) (fun _ ↦ by fun_prop)
+      (fun t ↦ ?_) (by simp) ?_
+    · filter_upwards [h] with y hy
+      exact ENNReal.ofReal_le_one.2 (Real.exp_le_one_iff.2
+        (mul_nonpos_of_nonneg_of_nonpos t.cast_nonneg (sub_nonpos.2 hy)))
+    · filter_upwards [h] with y hy
+      rcases hy.eq_or_lt with hy | hy
+      · simp [hy]
+      · have hbot : Tendsto (fun t : ℕ ↦ (t : ℝ) * (⟪v, y⟫ - ⟪v, x⟫)) atTop atBot :=
+          tendsto_natCast_atTop_atTop.atTop_mul_const_of_neg (sub_neg.2 hy)
+        simpa [hy.not_ge] using ENNReal.tendsto_ofReal (Real.tendsto_exp_atBot.comp hbot)
+  rw [lintegral_indicator_one (measurableSet_le (by fun_prop) (by fun_prop))] at hlim
+  exact ge_of_tendsto' ((ENNReal.continuous_log.tendsto _).comp hlim) hle
+
+/-- The Cramér rate of a finite measure `ν` is `∞` at `x` if, for some `v`, the half-space
+`{y | ⟪v, x⟫ ≤ ⟪v, y⟫}` has measure `0`. -/
+theorem legendreRate_logMGF_eq_top_of_measure_eq_zero [IsFiniteMeasure ν] {v x : E}
+    (h : ν {y | ⟪v, x⟫ ≤ ⟪v, y⟫} = 0) : legendreRate ν.logMGF x = ∞ := by
+  have hae : ∀ᵐ y ∂ν, ⟪v, y⟫ ≤ ⟪v, x⟫ :=
+    (measure_eq_zero_iff_ae_notMem.1 h).mono fun _ hy ↦ (not_le.1 hy).le
+  simpa [h] using neg_legendreRate_logMGF_le_log_measure hae
 
 variable (ν) in
 /-- **The logarithmic moment generating function is lower semicontinuous**, by Fatou's lemma, for
