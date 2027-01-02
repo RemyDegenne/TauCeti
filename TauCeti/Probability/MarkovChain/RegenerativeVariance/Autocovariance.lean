@@ -9,8 +9,8 @@ public import Mathlib.Probability.Moments.Covariance
 public import Mathlib.Probability.Moments.Variance
 public import TauCeti.Probability.MarkovChain.RegenerativeVariance
 import Mathlib.Analysis.Asymptotics.SpecificAsymptotics
+import TauCeti.Probability.Ergodic.MarkovShift
 import TauCeti.Probability.Ergodic.PointwiseErgodic
-import TauCeti.Probability.MarkovChain.Harmonic
 import TauCeti.Probability.MarkovChain.Stationary
 
 /-!
