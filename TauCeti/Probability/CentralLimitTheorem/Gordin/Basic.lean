@@ -7,7 +7,8 @@ module
 
 public import TauCeti.Probability.CentralLimitTheorem.ConditionalVariance
 public import TauCeti.Probability.MarkovChain.AsymptoticVariance
-public import TauCeti.Probability.MarkovChain.MarkovProperty
+public import TauCeti.Probability.Process.Markov.Chain
+import TauCeti.Probability.MarkovChain.PoissonEquation.Increment
 import TauCeti.Probability.MarkovChain.RatioLimit
 
 /-!
@@ -29,10 +30,6 @@ with no Poisson solution in the statement
 
 ## Main results
 
-* `MeasureTheory.Measure.condExp_sub_transitionMatrix_mulVec_markovChainLaw` and
-  `MeasureTheory.Measure.condExp_sub_transitionMatrix_mulVec_sq_markovChainLaw`: the increments
-  `g (X (j + 1)) - (P g) (X j)` are martingale differences for the history filtration, with
-  conditional variance `Var[g; κ (X j)]`.
 * `ProbabilityTheory.Kernel.Invariant.tendstoInDistribution_markovChainLaw_of_poisson`: Gordin's
   central limit theorem, given a solution `g` of the Poisson equation.
 * `ProbabilityTheory.Kernel.Invariant.tendstoInDistribution_markovChainLaw`: the same with the
@@ -41,12 +38,13 @@ with no Poisson solution in the statement
 ## Implementation notes
 
 The proof is Gordin's martingale decomposition. The increments
-`M j = g (X (j + 1)) - (P g) (X j)` are bounded martingale differences for the natural filtration
-of the path, and the Poisson equation telescopes the centred sums into
+`M j = g (X (j + 1)) - (P g) (X j)` (`ProbabilityTheory.Kernel.poissonIncrement`) are bounded
+martingale differences for the natural filtration of the path
+(`MeasureTheory.Measure.condExp_poissonIncrement_markovChainLaw`), and the Poisson equation
+telescopes the centred sums into
 `∑_{j < n} (f (X j) - E_π f) = ∑_{j < n} M j + g (X 0) - g (X n)`. The conditional variance of
-`M j` given the history up to time `j` is the variance of `g` under the row `κ (X j)`; both facts
-come from the one-step Markov property for functions of two consecutive states
-(`MeasureTheory.Measure.condExp_comp_eval_eval_succ_markovChainLaw`). The strong law for
+`M j` given the history up to time `j` is the variance of `g` under the row `κ (X j)`
+(`MeasureTheory.Measure.condExp_poissonIncrement_sq_markovChainLaw`). The strong law for
 irreducible chains
 (`ProbabilityTheory.Kernel.Invariant.ae_tendsto_inv_smul_sum_range_markovChainLaw`) makes the
 averages of these conditional variances converge almost surely to their `π`-mean, which is `σ²`
@@ -74,49 +72,6 @@ open MeasureTheory ProbabilityTheory Filter Finset
 open TauCeti TauCeti.Probability
 open scoped Matrix NNReal Topology
 
-namespace TauCeti.Probability
-
-section Fintype
-
-variable {S : Type*} [Fintype S] [MeasurableSpace S] [MeasurableSingletonClass S]
-
-variable (κ : Kernel S S) [IsMarkovKernel κ] (ν : Measure S) [IsFiniteMeasure ν]
-
-/-- **Gordin's martingale differences.** For a chain on a finite state space with transition
-matrix `P` and every function `g`, the increments `g (X (j + 1)) - (P g) (X j)` are martingale
-differences for the history filtration. -/
-theorem _root_.MeasureTheory.Measure.condExp_sub_transitionMatrix_mulVec_markovChainLaw
-    (g : S → ℝ) (j : ℕ) :
-    (markovChainLaw ν κ)[fun ω => g (ω (j + 1)) - (κ.transitionMatrix *ᵥ g) (ω j) |
-      Filtration.piLE j] =ᵐ[markovChainLaw ν κ] 0 := by
-  refine (Measure.condExp_comp_eval_eval_succ_markovChainLaw ν κ j
-    (F := fun x y => g y - (κ.transitionMatrix *ᵥ g) x) (measurable_of_finite _)
-    ((memLp_top_comp_eval_eval (fun x y => g y - (κ.transitionMatrix *ᵥ g) x) j (j + 1)
-      _).integrable le_top)).trans (Eventually.of_forall fun ω => ?_)
-  dsimp only
-  rw [Pi.zero_apply, integral_sub Integrable.of_finite (integrable_const _), integral_const,
-    probReal_univ, one_smul]
-  simp only [Kernel.transitionMatrix_mulVec, sub_self]
-
-/-- **The conditional variance of Gordin's martingale differences.** For a chain on a finite state
-space with transition matrix `P`, the conditional second moment of the increment
-`g (X (j + 1)) - (P g) (X j)` given the history up to time `j` is the variance of `g` under the
-row `κ (X j)`. -/
-theorem _root_.MeasureTheory.Measure.condExp_sub_transitionMatrix_mulVec_sq_markovChainLaw
-    (g : S → ℝ) (j : ℕ) :
-    (markovChainLaw ν κ)[fun ω => (g (ω (j + 1)) - (κ.transitionMatrix *ᵥ g) (ω j)) ^ 2 |
-      Filtration.piLE j] =ᵐ[markovChainLaw ν κ] fun ω => Var[g; κ (ω j)] := by
-  refine (Measure.condExp_comp_eval_eval_succ_markovChainLaw ν κ j
-    (F := fun x y => (g y - (κ.transitionMatrix *ᵥ g) x) ^ 2) (measurable_of_finite _)
-    ((memLp_top_comp_eval_eval (fun x y => (g y - (κ.transitionMatrix *ᵥ g) x) ^ 2) j (j + 1)
-      _).integrable le_top)).trans (Eventually.of_forall fun ω => ?_)
-  simp only [variance_eq_integral (measurable_of_finite g).aemeasurable,
-    Kernel.transitionMatrix_mulVec]
-
-end Fintype
-
-end TauCeti.Probability
-
 namespace ProbabilityTheory.Kernel.Invariant
 
 variable {S : Type*} [Fintype S] [MeasurableSpace S] [MeasurableSingletonClass S]
@@ -138,13 +93,11 @@ theorem tendstoInDistribution_markovChainLaw_of_poisson (hπ : κ.Invariant π)
       (fun (n : ℕ) (ω : ℕ → S) ↦ (√n)⁻¹ * ∑ j ∈ range n, (f (ω j) - ∫ y, f y ∂π)) atTop Z
       (fun _ ↦ markovChainLaw ν κ) μ' := by
   set μ := markovChainLaw ν κ
+  have hgm : Measurable g := measurable_of_finite g
   -- Gordin's martingale differences `M j = g (X (j + 1)) - (P g) (X j)`.
-  set M : ℕ → (ℕ → S) → ℝ := fun j ω => g (ω (j + 1)) - (κ.transitionMatrix *ᵥ g) (ω j)
-  have heval (j : ℕ) : Measurable fun ω : ℕ → S => ω j := measurable_pi_apply j
-  have hMm (j : ℕ) : Measurable[Filtration.piLE (j + 1)] (M j) :=
-    (stronglyMeasurable_piLE_comp_eval_eval_succ
-      (fun x y => g y - (κ.transitionMatrix *ᵥ g) x) j).measurable
-  obtain ⟨B, hB⟩ := Finite.exists_le fun p : S × S => |g p.2 - (κ.transitionMatrix *ᵥ g) p.1|
+  set M : ℕ → (ℕ → S) → ℝ := fun j ω => κ.poissonIncrement g ω j
+  have hMm := κ.stronglyMeasurable_piLE_poissonIncrement hgm
+  obtain ⟨B, hB⟩ := Finite.exists_le fun p : S × S => |g p.2 - ∫ z, g z ∂κ p.1|
   -- By the ergodic theorem, the averaged conditional variances converge to `σ²`.
   have hV : TendstoInMeasure μ
       (fun (n : ℕ) ω ↦ (n : ℝ)⁻¹ * ∑ j ∈ range n, μ[fun ω ↦ M j ω ^ 2 | Filtration.piLE j] ω)
@@ -158,22 +111,23 @@ theorem tendstoInDistribution_markovChainLaw_of_poisson (hπ : κ.Invariant π)
       fun n => ?_
     · refine (Measurable.const_mul ?_ _).aestronglyMeasurable
       exact Finset.measurable_sum _ fun j _ =>
-        (measurable_of_finite fun x : S => Var[g; κ x]).comp (heval j)
-    · filter_upwards [ae_all_iff.2 (Measure.condExp_sub_transitionMatrix_mulVec_sq_markovChainLaw
-        κ ν g)] with ω hω
+        (measurable_of_finite fun x : S => Var[g; κ x]).comp (measurable_pi_apply j)
+    · filter_upwards [ae_all_iff.2 fun j => Measure.condExp_poissonIncrement_sq_markovChainLaw
+        ν κ hgm ((κ.memLp_top_poissonIncrement g j μ).mono_exponent le_top)] with ω hω
       simp only [μ, M, hω]
   have hmart := TauCeti.MeasureTheory.tendstoInDistribution_inv_sqrt_mul_sum_of_condVar_of_abs_le
-    (fun j => (hMm j).stronglyMeasurable)
-    (Measure.condExp_sub_transitionMatrix_mulVec_markovChainLaw κ ν g) B
-    (fun j => ae_of_all _ fun ω => hB (ω j, ω (j + 1))) _ hV hZ
+    hMm (Measure.condExp_poissonIncrement_markovChainLaw ν κ hgm) B
+    (fun j => ae_of_all _ fun ω => by
+      simpa only [M, Kernel.poissonIncrement_def] using hB (ω j, ω (j + 1))) _ hV hZ
   -- The boundary term `(g (X 0) - g (X n)) / √n` tends to `0` uniformly (Slutsky).
   obtain ⟨C, hC⟩ := Finite.exists_le fun p : S × S => |g p.1 - g p.2|
   have hYm (n : ℕ) :
       Measurable fun ω : ℕ → S => (√n)⁻¹ * ∑ j ∈ range n, (f (ω j) - ∫ y, f y ∂π) :=
     (Finset.measurable_sum _ fun j _ =>
-      ((measurable_of_finite f).comp (heval j)).sub_const _).const_mul _
+      ((measurable_of_finite f).comp (measurable_pi_apply j)).sub_const _).const_mul _
   have hXm (n : ℕ) : Measurable fun ω => (√n)⁻¹ * ∑ j ∈ range n, M j ω :=
-    (Finset.measurable_sum _ fun j _ => (hMm j).mono (Filtration.piLE.le _) le_rfl).const_mul _
+    (Finset.measurable_sum _ fun j _ =>
+      (hMm j).measurable.mono (Filtration.piLE.le _) le_rfl).const_mul _
   have hlim : Tendsto (fun n : ℕ => (√n)⁻¹ * C) atTop (𝓝 0) := by
     simpa only [Function.comp_def, zero_mul] using (tendsto_inv_atTop_zero.comp
       (Real.tendsto_sqrt_atTop.comp tendsto_natCast_atTop_atTop)).mul_const C
@@ -181,7 +135,9 @@ theorem tendstoInDistribution_markovChainLaw_of_poisson (hπ : κ.Invariant π)
     (tendstoInMeasure_of_tendsto_ae (fun n => ((hYm n).sub (hXm n)).aestronglyMeasurable)
       (Eventually.of_forall fun ω => squeeze_zero_norm (fun n => ?_) hlim))
     fun n => (hYm n).aemeasurable
-  simp only [Pi.sub_apply, κ.sum_range_sub_eq_of_poisson hg]
+  have htel := κ.sum_range_sub_eq_of_poisson hg ω 0 n
+  simp only [zero_add] at htel
+  simp only [Pi.sub_apply, htel]
   rw [mul_add, add_sub_cancel_left, norm_mul, norm_inv, Real.norm_eq_abs, Real.norm_eq_abs,
     abs_of_nonneg (Real.sqrt_nonneg _)]
   exact mul_le_mul_of_nonneg_left (hC (_, _)) (inv_nonneg.2 (Real.sqrt_nonneg _))

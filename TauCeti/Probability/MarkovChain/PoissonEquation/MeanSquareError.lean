@@ -104,19 +104,17 @@ theorem integral_sum_sub_sq_le_of_poisson
         ^ 2 := by
   set μ := markovChainLaw ν κ
   set A := n * ∫ x, Var[g; κ x] ∂π + (c / 2) ^ 2 * ∑ j ∈ range n, κ.tvToStationary π (B + j)
-  set M : (ℕ → S) → ℝ := fun ω ↦
-    ∑ j ∈ range n, (g (ω (B + (j + 1))) - (κ.transitionMatrix *ᵥ g) (ω (B + j)))
+  set M : (ℕ → S) → ℝ := fun ω ↦ ∑ j ∈ range n, κ.poissonIncrement g ω (B + j)
   have hc0 : 0 ≤ c := by
     obtain ⟨x⟩ := nonempty_of_isProbabilityMeasure π
     exact (abs_nonneg _).trans (hc x x)
   have hM : MemLp M 2 μ := memLp_finsetSum _ fun j _ ↦
-    (memLp_top_comp_eval_eval (fun x y ↦ g y - (κ.transitionMatrix *ᵥ g) x) _ _ μ).mono_exponent
-      le_top
+    (κ.memLp_top_poissonIncrement g (B + j) μ).mono_exponent le_top
   have hMA : ∫ ω, M ω ^ 2 ∂μ ≤ A := by
     have hA : A = ∑ j ∈ range n,
         (∫ x, Var[g; κ x] ∂π + (c / 2) ^ 2 * κ.tvToStationary π (B + j)) := by
       rw [Finset.sum_add_distrib, Finset.sum_const, card_range, nsmul_eq_mul, ← Finset.mul_sum]
-    rw [integral_sq_sum_add_sub_transitionMatrix_mulVec_markovChainLaw, hA]
+    rw [integral_sq_sum_poissonIncrement_add_markovChainLaw, hA]
     refine Finset.sum_le_sum fun j _ ↦ ?_
     have hV (x : S) : Var[g; κ x] ≤ (c / 2) ^ 2 :=
       (measurable_of_finite g).aemeasurable.variance_le_sq_of_abs_sub_le hc
@@ -136,7 +134,7 @@ theorem integral_sum_sub_sq_le_of_poisson
     simpa only [Real.norm_eq_abs, sq_abs, probReal_univ, mul_one] using
       TauCeti.integral_norm_sq_le_of_ae_bound (μ := μ) (f := R) (.of_forall fun _ ↦ hc _ _)
   have hS (ω : ℕ → S) : ∑ j ∈ range n, (f (ω (B + j)) - m) = (M + R) ω :=
-    κ.sum_range_sub_eq_of_poisson hg (fun j ↦ ω (B + j)) n
+    κ.sum_range_sub_eq_of_poisson hg ω B n
   have hmink := hM.sqrt_integral_norm_add_sq_le hR
   simp only [Real.norm_eq_abs, sq_abs] at hmink
   simp only [hS]

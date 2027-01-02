@@ -5,8 +5,7 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import TauCeti.Probability.Kernel.Matrix.Transition
-public import TauCeti.Probability.Process.Markov.Chain
+public import TauCeti.Probability.MarkovChain.PoissonEquation.Increment
 import TauCeti.Probability.MarkovChain.MarkovProperty
 import TauCeti.Probability.Moments.Azuma
 
@@ -25,8 +24,8 @@ aperiodicity or reversibility is assumed: the chain enters only through `g`.
 
 ## Main results
 
-* `TauCeti.Probability.integral_exp_mul_sum_sub_transitionMatrix_mulVec_le`: the exponential
-  moment bound `E exp (s M n) ≤ exp (n c ^ 2 s ^ 2 / 8)` for the martingale of `g`.
+* `TauCeti.Probability.integral_exp_mul_sum_poissonIncrement_le`: the exponential moment bound
+  `E exp (s M n) ≤ exp (n c ^ 2 s ^ 2 / 8)` for the martingale of `g`.
 * `TauCeti.Probability.measureReal_le_sum_sub_le`: **Hoeffding's inequality**. If
   `g - P g = f - m` and `|g x - g y| ≤ c`, then for every initial probability `ν`, every burn-in
   `B`, every `n` and every `t ≥ c`,
@@ -78,17 +77,18 @@ private theorem exists_comp_prefix (n : ℕ) (D : S → S → ℝ) :
 function `g` of oscillation at most `c`, the martingale
 `M n = ∑_(j < n) (g (X (j + 1)) - (P g) (X j))` satisfies
 `E exp (s M n) ≤ exp (n c ^ 2 s ^ 2 / 8)` for every real `s` and every initial probability. -/
-theorem integral_exp_mul_sum_sub_transitionMatrix_mulVec_le [Fintype S] (κ : Kernel S S)
+theorem integral_exp_mul_sum_poissonIncrement_le [Finite S] (κ : Kernel S S)
     [IsMarkovKernel κ] (ν : Measure S) [IsProbabilityMeasure ν] (g : S → ℝ) {c : ℝ}
     (hc : ∀ x y, |g x - g y| ≤ c) (s : ℝ) (n : ℕ) :
-    ∫ ω, exp (s * ∑ j ∈ range n, (g (ω (j + 1)) - (κ.transitionMatrix *ᵥ g) (ω j)))
-        ∂markovChainLaw ν κ ≤ exp (n * (c ^ 2 * s ^ 2 / 8)) := by
-  set P := κ.transitionMatrix *ᵥ g
-  have hstep : ∀ x, ∫ y, exp (s * (g y - P x)) ∂κ x ≤ exp (c ^ 2 * s ^ 2 / 8) := fun x => by
-    have h := (κ x).integral_exp_mul_sub_integral_le_of_abs_sub_le
-      (measurable_of_finite g).aemeasurable hc s
-    rw [show P x = ∫ y, g y ∂κ x from congrFun (κ.transitionMatrix_mulVec g) x]
-    exact h.trans_eq (by ring_nf)
+    ∫ ω, exp (s * ∑ j ∈ range n, κ.poissonIncrement g ω j) ∂markovChainLaw ν κ ≤
+      exp (n * (c ^ 2 * s ^ 2 / 8)) := by
+  set P : S → ℝ := fun x => ∫ y, g y ∂κ x
+  have hinc (ω : ℕ → S) (j : ℕ) : κ.poissonIncrement g ω j = g (ω (j + 1)) - P (ω j) :=
+    κ.poissonIncrement_def g ω j
+  simp only [hinc]
+  have hstep : ∀ x, ∫ y, exp (s * (g y - P x)) ∂κ x ≤ exp (c ^ 2 * s ^ 2 / 8) := fun x =>
+    ((κ x).integral_exp_mul_sub_integral_le_of_abs_sub_le
+      (measurable_of_finite g).aemeasurable hc s).trans_eq (by ring_nf)
   induction n with
   | zero => simp
   | succ n ih =>
@@ -137,7 +137,6 @@ theorem measureReal_le_sum_sub_le [Fintype S] (κ : Kernel S S) [IsMarkovKernel 
     (hc : ∀ x y, |g x - g y| ≤ c) (B n : ℕ) {t : ℝ} (ht : c ≤ t) :
     (markovChainLaw ν κ).real {ω | t ≤ ∑ j ∈ range n, (f (ω (B + j)) - m)} ≤
       exp (-2 * (t - c) ^ 2 / (n * c ^ 2)) := by
-  set P := κ.transitionMatrix *ᵥ g
   have hmeas : MeasurableSet {ω : ℕ → S | t ≤ ∑ j ∈ range n, (f (ω j) - m)} :=
     measurableSet_le measurable_const (Finset.measurable_sum _ fun j _ =>
       ((measurable_of_finite f).comp (measurable_pi_apply j)).sub_const m)
@@ -149,18 +148,19 @@ theorem measureReal_le_sum_sub_le [Fintype S] (κ : Kernel S S) [IsMarkovKernel 
     Measure.markovChainLaw_map_shift_iterate ν κ B]
   set μ := markovChainLaw ((κ ^ B : Kernel S S) ∘ₘ ν) κ
   set u := t - c
-  set M : (ℕ → S) → ℝ := fun ω => ∑ j ∈ range n, (g (ω (j + 1)) - P (ω j))
+  set M : (ℕ → S) → ℝ := fun ω => ∑ j ∈ range n, κ.poissonIncrement g ω j
   have hsub : {ω : ℕ → S | t ≤ ∑ j ∈ range n, (f (ω j) - m)} ⊆ {ω | u ≤ M ω} := fun ω hω => by
-    have htel : ∑ j ∈ range n, (f (ω j) - m) = M ω + (g (ω 0) - g (ω n)) :=
-      κ.sum_range_sub_eq_of_poisson hg ω n
+    have htel : ∑ j ∈ range n, (f (ω j) - m) = M ω + (g (ω 0) - g (ω n)) := by
+      simpa only [zero_add] using κ.sum_range_sub_eq_of_poisson hg ω 0 n
     have hb := (le_abs_self _).trans (hc (ω 0) (ω n))
     simp only [Set.mem_ofPred_eq] at hω ⊢
     linarith
-  obtain ⟨F, hF⟩ := exists_comp_prefix n fun x y => g y - P x
+  obtain ⟨F, hF⟩ := exists_comp_prefix n fun x y => g y - ∫ z, g z ∂κ x
   have hmgf : HasSubgaussianMGF M (.mk (n * c ^ 2 / 4) (by positivity)) μ := by
     refine ⟨fun s => ?_, fun s => ?_⟩
-    · simpa only [hF] using integrable_comp_prefix (μ := μ) n fun w => exp (s * F w)
-    · exact (integral_exp_mul_sum_sub_transitionMatrix_mulVec_le κ _ g hc s n).trans_eq
+    · simpa only [hF, M, Kernel.poissonIncrement_def] using
+        integrable_comp_prefix (μ := μ) n fun w => exp (s * F w)
+    · exact (integral_exp_mul_sum_poissonIncrement_le κ _ g hc s n).trans_eq
         (by rw [NNReal.coe_mk]; congr 1; ring)
   calc μ.real {ω | t ≤ ∑ j ∈ range n, (f (ω j) - m)}
       ≤ μ.real {ω | u ≤ M ω} := measureReal_mono hsub

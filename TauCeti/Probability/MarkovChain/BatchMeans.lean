@@ -12,7 +12,7 @@ public import TauCeti.Probability.Process.Markov.Chain
 import Mathlib.Algebra.Order.Chebyshev
 import TauCeti.Algebra.BigOperators.Finset.Range
 import TauCeti.MeasureTheory.Function.ConvergenceInMeasure.InProbability
-import TauCeti.Probability.CentralLimitTheorem.Gordin.Basic
+import TauCeti.Probability.MarkovChain.PoissonEquation.Increment
 import TauCeti.Probability.MarkovChain.RatioLimit
 import TauCeti.Probability.Martingale.Difference.Batch
 import TauCeti.Probability.Martingale.Difference.Series
@@ -157,38 +157,20 @@ theorem batchMeansVariance_eq_mul_sub (f : S → ℝ) (a b : ℕ) (m : ℝ) (ω 
 
 section Consistency
 
-variable [Fintype S] [MeasurableSpace S] [MeasurableSingletonClass S] {κ : Kernel S S}
+variable [MeasurableSpace S] [MeasurableSingletonClass S] {κ : Kernel S S}
 
-/-- The martingale difference `g (X (j + 1)) - (P g) (X j)`. -/
-private def increment (κ : Kernel S S) (g : S → ℝ) (j : ℕ) (ω : ℕ → S) : ℝ :=
-  g (ω (j + 1)) - (κ.transitionMatrix *ᵥ g) (ω j)
+section Finite
 
-variable {f g : S → ℝ} {C K m : ℝ}
+variable [Finite S] {f g : S → ℝ} {C K m : ℝ}
 
-private theorem memLp_top_increment (g : S → ℝ) (j : ℕ) (μ : Measure (ℕ → S)) :
-    MemLp (increment κ g j) ⊤ μ :=
-  memLp_top_comp_eval_eval (fun x y ↦ g y - (κ.transitionMatrix *ᵥ g) x) j (j + 1) μ
+private theorem memLp_top_poissonIncrement_sq (g : S → ℝ) (j : ℕ) (μ : Measure (ℕ → S)) :
+    MemLp (fun ω ↦ κ.poissonIncrement g ω j ^ 2) ⊤ μ := by
+  have h := κ.memLp_top_poissonIncrement g j μ
+  simpa only [sq, Pi.mul_def] using h.mul (r := ⊤) h
 
-private theorem memLp_top_increment_sq (g : S → ℝ) (j : ℕ) (μ : Measure (ℕ → S)) :
-    MemLp (fun ω ↦ increment κ g j ω ^ 2) ⊤ μ :=
-  memLp_top_comp_eval_eval (fun x y ↦ (g y - (κ.transitionMatrix *ᵥ g) x) ^ 2) j (j + 1) μ
-
-private theorem stronglyMeasurable_increment (g : S → ℝ) (j : ℕ) :
-    StronglyMeasurable[Filtration.piLE (j + 1)] (increment κ g j) :=
-  stronglyMeasurable_piLE_comp_eval_eval_succ (fun x y ↦ g y - (κ.transitionMatrix *ᵥ g) x) j
-
-private theorem memLp_top_sum_increment (g : S → ℝ) (B n : ℕ) (μ : Measure (ℕ → S)) :
-    MemLp (fun ω ↦ ∑ i ∈ range n, increment κ g (B + i) ω) ⊤ μ :=
-  memLp_finsetSum _ fun i _ ↦ memLp_top_increment g (B + i) μ
-
-omit [MeasurableSingletonClass S] in
-/-- The centred sum of `f` from time `B` on, for a solution `g` of the Poisson equation. -/
-private theorem sum_range_sub_eq_sum_increment
-    (hg : ∀ x, g x - (κ.transitionMatrix *ᵥ g) x = f x - m) (B n : ℕ) (ω : ℕ → S) :
-    ∑ i ∈ range n, (f (ω (B + i)) - m) =
-      ∑ i ∈ range n, increment κ g (B + i) ω + (g (ω B) - g (ω (B + n))) := by
-  simpa only [increment, add_assoc, add_zero] using
-    κ.sum_range_sub_eq_of_poisson hg (fun i ↦ ω (B + i)) n
+private theorem memLp_top_sum_poissonIncrement (g : S → ℝ) (B n : ℕ) (μ : Measure (ℕ → S)) :
+    MemLp (fun ω ↦ ∑ i ∈ range n, κ.poissonIncrement g ω (B + i)) ⊤ μ :=
+  memLp_finsetSum _ fun i _ ↦ κ.memLp_top_poissonIncrement g (B + i) μ
 
 /-- The sum of the squared centred batch sums of `f`. -/
 private def sumSqBatch (f : S → ℝ) (m : ℝ) (a b : ℕ) (ω : ℕ → S) : ℝ :=
@@ -196,10 +178,9 @@ private def sumSqBatch (f : S → ℝ) (m : ℝ) (a b : ℕ) (ω : ℕ → S) : 
 
 /-- The sum of the squared batch sums of the martingale differences. -/
 private def sumSqBatchIncrement (κ : Kernel S S) (g : S → ℝ) (a b : ℕ) (ω : ℕ → S) : ℝ :=
-  ∑ k ∈ range a, (∑ i ∈ range b, increment κ g (b * k + i) ω) ^ 2
+  ∑ k ∈ range a, (∑ i ∈ range b, κ.poissonIncrement g ω (b * k + i)) ^ 2
 
-omit [Fintype S] in
-private theorem memLp_top_sumSqBatch [Finite S] (f : S → ℝ) (m : ℝ) (a b : ℕ)
+private theorem memLp_top_sumSqBatch (f : S → ℝ) (m : ℝ) (a b : ℕ)
     (μ : Measure (ℕ → S)) :
     MemLp (sumSqBatch f m a b) ⊤ μ :=
   memLp_finsetSum _ fun k _ ↦ by
@@ -211,37 +192,38 @@ private theorem memLp_top_sumSqBatch [Finite S] (f : S → ℝ) (m : ℝ) (a b :
 private theorem memLp_top_sumSqBatchIncrement (g : S → ℝ) (a b : ℕ) (μ : Measure (ℕ → S)) :
     MemLp (sumSqBatchIncrement κ g a b) ⊤ μ :=
   memLp_finsetSum _ fun k _ ↦ by
-    have h := memLp_top_sum_increment (κ := κ) g (b * k) b μ
+    have h := memLp_top_sum_poissonIncrement (κ := κ) g (b * k) b μ
     simpa only [sq, Pi.mul_def] using h.mul (r := ⊤) h
 
 variable [IsMarkovKernel κ] {ν : Measure S} [IsProbabilityMeasure ν]
 
 /-- The second moment of a sum of `n` consecutive martingale differences bounded by `C` is at most
 `n C²`. -/
-private theorem integral_sq_sum_increment_le (hD : ∀ x y, |g y - (κ.transitionMatrix *ᵥ g) x| ≤ C)
+private theorem integral_sq_sum_poissonIncrement_le (hD : ∀ ω j, |κ.poissonIncrement g ω j| ≤ C)
     (B n : ℕ) :
-    ∫ ω, (∑ i ∈ range n, increment κ g (B + i) ω) ^ 2 ∂markovChainLaw ν κ ≤ n * C ^ 2 := by
-  exact TauCeti.MeasureTheory.integral_sq_sum_range_add_le_of_condExp_eq_zero
-    (stronglyMeasurable_increment g) (fun _ ↦ ae_of_all _ fun _ ↦ hD _ _)
-    (Measure.condExp_sub_transitionMatrix_mulVec_markovChainLaw κ ν g) B n
+    ∫ ω, (∑ i ∈ range n, κ.poissonIncrement g ω (B + i)) ^ 2 ∂markovChainLaw ν κ ≤ n * C ^ 2 :=
+  TauCeti.MeasureTheory.integral_sq_sum_range_add_le_of_condExp_eq_zero
+    (κ.stronglyMeasurable_piLE_poissonIncrement (measurable_of_finite g))
+    (fun j ↦ ae_of_all _ fun ω ↦ hD ω j)
+    (Measure.condExp_poissonIncrement_markovChainLaw ν κ (measurable_of_finite g)) B n
 
 /-- Replacing the centred batch sums of `f` by those of the martingale differences changes the sum
 of the `a` squares by a random variable of second moment at most `10 a² b C⁴`. -/
 private theorem integral_sq_sumSqBatch_sub_le
-    (hg : ∀ x, g x - (κ.transitionMatrix *ᵥ g) x = f x - m)
-    (hD : ∀ x y, |g y - (κ.transitionMatrix *ᵥ g) x| ≤ C) (hgC : ∀ x y, |g x - g y| ≤ C)
+    (hg : ∀ x, g x - ∫ y, g y ∂κ x = f x - m)
+    (hD : ∀ ω j, |κ.poissonIncrement g ω j| ≤ C) (hgC : ∀ x y, |g x - g y| ≤ C)
     (a : ℕ) {b : ℕ} (hb : 1 ≤ b) :
     ∫ ω, (sumSqBatch f m a b ω - sumSqBatchIncrement κ g a b ω) ^ 2 ∂markovChainLaw ν κ ≤
       10 * a ^ 2 * b * C ^ 4 := by
   have hpt (ω : ℕ → S) : (sumSqBatch f m a b ω - sumSqBatchIncrement κ g a b ω) ^ 2 ≤
       a * ∑ k ∈ range a,
-        (8 * C ^ 2 * (∑ i ∈ range b, increment κ g (b * k + i) ω) ^ 2 + 2 * C ^ 4) := by
+        (8 * C ^ 2 * (∑ i ∈ range b, κ.poissonIncrement g ω (b * k + i)) ^ 2 + 2 * C ^ 4) := by
     simp only [sumSqBatch, sumSqBatchIncrement, ← sum_sub_distrib]
     refine (sq_sum_le_card_mul_sum_sq (s := range a)).trans ?_
     rw [card_range]
     gcongr with k _
-    rw [sum_range_sub_eq_sum_increment hg]
-    set M := ∑ i ∈ range b, increment κ g (b * k + i) ω
+    rw [κ.sum_range_sub_eq_sum_poissonIncrement_add hg]
+    set M := ∑ i ∈ range b, κ.poissonIncrement g ω (b * k + i)
     set r := g (ω (b * k)) - g (ω (b * k + b))
     have hr : r ^ 2 ≤ C ^ 2 := sq_le_sq' (abs_le.1 (hgC _ _)).1 (abs_le.1 (hgC _ _)).2
     calc ((M + r) ^ 2 - M ^ 2) ^ 2 = r ^ 2 * (2 * M + r) ^ 2 := by ring
@@ -250,22 +232,22 @@ private theorem integral_sq_sumSqBatch_sub_le
           nlinarith [sq_nonneg (2 * M - r)]
       _ = _ := by ring
   have hint (k : ℕ) : Integrable
-      (fun ω ↦ 8 * C ^ 2 * (∑ i ∈ range b, increment κ g (b * k + i) ω) ^ 2)
+      (fun ω ↦ 8 * C ^ 2 * (∑ i ∈ range b, κ.poissonIncrement g ω (b * k + i)) ^ 2)
       (markovChainLaw ν κ) :=
-    ((memLp_top_sum_increment g _ _ _).mono_exponent le_top).integrable_sq.const_mul _
+    ((memLp_top_sum_poissonIncrement g _ _ _).mono_exponent le_top).integrable_sq.const_mul _
   have hdiff := (memLp_top_sumSqBatch f m a b (markovChainLaw ν κ)).sub
     (memLp_top_sumSqBatchIncrement (κ := κ) g a b _)
   refine (integral_mono (hdiff.mono_exponent le_top).integrable_sq ((integrable_finsetSum _
     fun k _ ↦ (hint k).add (integrable_const _)).const_mul _) hpt).trans ?_
   rw [integral_const_mul, integral_finsetSum _ fun k _ ↦ (hint k).add (integrable_const _)]
   calc (a : ℝ) * ∑ k ∈ range a, ∫ ω, (8 * C ^ 2 *
-          (∑ i ∈ range b, increment κ g (b * k + i) ω) ^ 2 + 2 * C ^ 4) ∂markovChainLaw ν κ
+          (∑ i ∈ range b, κ.poissonIncrement g ω (b * k + i)) ^ 2 + 2 * C ^ 4) ∂markovChainLaw ν κ
       ≤ a * ∑ k ∈ range a, (8 * C ^ 2 * (b * C ^ 2) + 2 * C ^ 4) := by
         gcongr with k _
         rw [integral_add (hint k) (integrable_const _), integral_const_mul, integral_const,
           probReal_univ, one_smul]
         gcongr
-        exact integral_sq_sum_increment_le hD _ _
+        exact integral_sq_sum_poissonIncrement_le hD _ _
     _ = 8 * a ^ 2 * b * C ^ 4 + 2 * a ^ 2 * 1 * C ^ 4 := by
         rw [sum_const, card_range, nsmul_eq_mul]; ring
     _ ≤ 8 * a ^ 2 * b * C ^ 4 + 2 * a ^ 2 * b * C ^ 4 := by
@@ -274,9 +256,9 @@ private theorem integral_sq_sumSqBatch_sub_le
 
 /-- The sum of the squares of `n` martingale differences differs from the sum of their conditional
 means by a random variable of second moment at most `n K²`. -/
-private theorem integral_sq_sum_sq_increment_sub_le
-    (hK : ∀ x y, |(g y - (κ.transitionMatrix *ᵥ g) x) ^ 2 - Var[g; κ x]| ≤ K) (n : ℕ) :
-    ∫ ω, (∑ j ∈ range n, increment κ g j ω ^ 2 - ∑ j ∈ range n, Var[g; κ (ω j)]) ^ 2
+private theorem integral_sq_sum_sq_poissonIncrement_sub_le
+    (hK : ∀ ω j, |κ.poissonIncrement g ω j ^ 2 - Var[g; κ (ω j)]| ≤ K) (n : ℕ) :
+    ∫ ω, (∑ j ∈ range n, κ.poissonIncrement g ω j ^ 2 - ∑ j ∈ range n, Var[g; κ (ω j)]) ^ 2
       ∂markovChainLaw ν κ ≤ n * K ^ 2 := by
   have hV (j : ℕ) : MemLp (fun ω : ℕ → S ↦ Var[g; κ (ω j)]) ⊤ (markovChainLaw ν κ) :=
     memLp_top_comp_eval_eval (fun x _ ↦ Var[g; κ x]) j j _
@@ -284,15 +266,15 @@ private theorem integral_sq_sum_sq_increment_sub_le
     ((measurable_of_finite fun x ↦ Var[g; κ x]).comp (Filtration.adapted_piLE j)).stronglyMeasurable
   have h := TauCeti.MeasureTheory.integral_sq_sum_range_add_le_of_condExp_eq_zero
     (μ := markovChainLaw ν κ) (ℱ := Filtration.piLE)
-    (Y := fun j ω ↦ increment κ g j ω ^ 2 - Var[g; κ (ω j)])
-    (fun j ↦ stronglyMeasurable_piLE_comp_eval_eval_succ
-      (fun x y ↦ (g y - (κ.transitionMatrix *ᵥ g) x) ^ 2 - Var[g; κ x]) j)
-    (fun j ↦ ae_of_all _ fun ω ↦ hK (ω j) (ω (j + 1))) (fun j ↦ ?_) 0 n
+    (Y := fun j ω ↦ κ.poissonIncrement g ω j ^ 2 - Var[g; κ (ω j)])
+    (fun j ↦ ((κ.stronglyMeasurable_piLE_poissonIncrement (measurable_of_finite g) j).pow 2).sub
+      ((hHm j).mono (Filtration.piLE.mono j.le_succ)))
+    (fun j ↦ ae_of_all _ fun ω ↦ hK ω j) (fun j ↦ ?_) 0 n
   · simpa only [zero_add, sum_sub_distrib] using h
   · have hi := (hV j).integrable le_top
-    have h2 : (markovChainLaw ν κ)[fun ω ↦ increment κ g j ω ^ 2 | Filtration.piLE j] =ᵐ[_] _ :=
-      Measure.condExp_sub_transitionMatrix_mulVec_sq_markovChainLaw κ ν g j
-    filter_upwards [condExp_sub ((memLp_top_increment_sq g j _).integrable le_top) hi
+    have h2 := Measure.condExp_poissonIncrement_sq_markovChainLaw ν κ (measurable_of_finite g)
+      ((κ.memLp_top_poissonIncrement g j _).mono_exponent le_top)
+    filter_upwards [condExp_sub ((memLp_top_poissonIncrement_sq g j _).integrable le_top) hi
       (Filtration.piLE j), h2] with ω h1 h2
     refine h1.trans ?_
     rw [Pi.sub_apply, h2, condExp_of_stronglyMeasurable (Filtration.piLE.le j) (hHm j) hi]
@@ -300,18 +282,18 @@ private theorem integral_sq_sum_sq_increment_sub_le
 
 /-- The second moment of the centred sum of `f` over the first `n` states is at most
 `2 n C² + 2 C²`. -/
-private theorem integral_sq_sum_sub_le (hg : ∀ x, g x - (κ.transitionMatrix *ᵥ g) x = f x - m)
-    (hD : ∀ x y, |g y - (κ.transitionMatrix *ᵥ g) x| ≤ C) (hgC : ∀ x y, |g x - g y| ≤ C) (n : ℕ) :
+private theorem integral_sq_sum_sub_le (hg : ∀ x, g x - ∫ y, g y ∂κ x = f x - m)
+    (hD : ∀ ω j, |κ.poissonIncrement g ω j| ≤ C) (hgC : ∀ x y, |g x - g y| ≤ C) (n : ℕ) :
     ∫ ω, (∑ j ∈ range n, (f (ω j) - m)) ^ 2 ∂markovChainLaw ν κ ≤
       2 * (n * C ^ 2) + 2 * C ^ 2 := by
   have hpt (ω : ℕ → S) : (∑ j ∈ range n, (f (ω j) - m)) ^ 2 ≤
-      2 * (∑ i ∈ range n, increment κ g (0 + i) ω) ^ 2 + 2 * C ^ 2 := by
-    have h := sum_range_sub_eq_sum_increment hg 0 n ω
+      2 * (∑ i ∈ range n, κ.poissonIncrement g ω (0 + i)) ^ 2 + 2 * C ^ 2 := by
+    have h := κ.sum_range_sub_eq_sum_poissonIncrement_add hg ω 0 n
     simp only [zero_add] at h ⊢
     rw [h]
     have hr := sq_le_sq' (abs_le.1 (hgC (ω 0) (ω n))).1 (abs_le.1 (hgC (ω 0) (ω n))).2
-    nlinarith [sq_nonneg (∑ i ∈ range n, increment κ g i ω - (g (ω 0) - g (ω n)))]
-  have hi := ((memLp_top_sum_increment (κ := κ) g 0 n (markovChainLaw ν κ)).mono_exponent
+    nlinarith [sq_nonneg (∑ i ∈ range n, κ.poissonIncrement g ω i - (g (ω 0) - g (ω n)))]
+  have hi := ((memLp_top_sum_poissonIncrement (κ := κ) g 0 n (markovChainLaw ν κ)).mono_exponent
     (p := 2) le_top).integrable_sq.const_mul 2
   have hf : MemLp (fun ω : ℕ → S ↦ ∑ j ∈ range n, (f (ω j) - m)) ⊤ (markovChainLaw ν κ) :=
     memLp_finsetSum _ fun j _ ↦ memLp_top_comp_eval_eval (fun x _ ↦ f x - m) j j _
@@ -319,7 +301,7 @@ private theorem integral_sq_sum_sub_le (hg : ∀ x, g x - (κ.transitionMatrix *
     hpt).trans ((integral_add hi (integrable_const _)).trans_le ?_)
   rw [integral_const_mul, integral_const, probReal_univ, one_smul]
   gcongr
-  exact integral_sq_sum_increment_le hD 0 n
+  exact integral_sq_sum_poissonIncrement_le hD 0 n
 
 variable [Kernel.IsIrreducible Measure.count κ] {π : Measure S} [IsProbabilityMeasure π]
   {a b : ℕ → ℕ}
@@ -327,20 +309,21 @@ variable [Kernel.IsIrreducible Measure.count κ] {π : Measure S} [IsProbability
 /-- The mean of the squared centred batch sums per step converges in probability to the stationary
 mean of the row variances of a solution of the Poisson equation. -/
 private theorem tendstoInMeasure_sumSqBatch_div (hπ : κ.Invariant π)
-    (hg : ∀ x, g x - (κ.transitionMatrix *ᵥ g) x = f x - m)
-    (hD : ∀ x y, |g y - (κ.transitionMatrix *ᵥ g) x| ≤ C) (hgC : ∀ x y, |g x - g y| ≤ C)
+    (hg : ∀ x, g x - ∫ y, g y ∂κ x = f x - m)
+    (hD : ∀ ω j, |κ.poissonIncrement g ω j| ≤ C) (hgC : ∀ x y, |g x - g y| ≤ C)
     (ha : Tendsto a atTop atTop) (hb : Tendsto b atTop atTop) :
     TendstoInMeasure (markovChainLaw ν κ)
       (fun i ω ↦ sumSqBatch f m (a i) (b i) ω / (b i * a i)) atTop
       fun _ ↦ ∫ x, Var[g; κ x] ∂π := by
   obtain ⟨K, hK⟩ := Finite.exists_le fun p : S × S ↦
-    |(g p.2 - (κ.transitionMatrix *ᵥ g) p.1) ^ 2 - Var[g; κ p.1]|
+    |(g p.2 - ∫ z, g z ∂κ p.1) ^ 2 - Var[g; κ p.1]|
   have ha' : Tendsto (fun i ↦ (a i : ℝ)) atTop atTop := tendsto_natCast_atTop_atTop.comp ha
   have hb' : Tendsto (fun i ↦ (b i : ℝ)) atTop atTop := tendsto_natCast_atTop_atTop.comp hb
   have hpos : ∀ᶠ i in atTop, (0 : ℝ) < a i ∧ (0 : ℝ) < b i :=
     (ha'.eventually_gt_atTop 0).and (hb'.eventually_gt_atTop 0)
-  have hR (n : ℕ) : MemLp (fun ω ↦ ∑ j ∈ range n, increment κ g j ω ^ 2) ⊤ (markovChainLaw ν κ) :=
-    memLp_finsetSum _ fun j _ ↦ memLp_top_increment_sq g j _
+  have hR (n : ℕ) :
+      MemLp (fun ω ↦ ∑ j ∈ range n, κ.poissonIncrement g ω j ^ 2) ⊤ (markovChainLaw ν κ) :=
+    memLp_finsetSum _ fun j _ ↦ memLp_top_poissonIncrement_sq g j _
   have hV (n : ℕ) : MemLp (fun ω : ℕ → S ↦ ∑ j ∈ range n, Var[g; κ (ω j)]) ⊤
       (markovChainLaw ν κ) :=
     memLp_finsetSum _ fun j _ ↦ memLp_top_comp_eval_eval (fun x _ ↦ Var[g; κ x]) j j _
@@ -357,14 +340,16 @@ private theorem tendstoInMeasure_sumSqBatch_div (hπ : κ.Invariant π)
     (.of_forall fun i ↦ (((memLp_top_sumSqBatchIncrement (κ := κ) g (a i) (b i)
       (markovChainLaw ν κ)).sub (hR (b i * a i))).mono_exponent le_top).integrable_sq)
     (.of_forall fun i ↦ TauCeti.MeasureTheory.integral_sq_sum_sq_sum_sub_sum_sq_le
-      (stronglyMeasurable_increment g) (fun _ ↦ ae_of_all _ fun _ ↦ hD _ _)
-      (Measure.condExp_sub_transitionMatrix_mulVec_markovChainLaw κ ν g) (a i) (b i))
+      (κ.stronglyMeasurable_piLE_poissonIncrement (measurable_of_finite g))
+      (fun j ↦ ae_of_all _ fun ω ↦ hD ω j)
+      (Measure.condExp_poissonIncrement_markovChainLaw ν κ (measurable_of_finite g)) (a i) (b i))
     ((ha'.const_div_atTop (4 * C ^ 4)).congr' (hpos.mono fun i ⟨_, _⟩ ↦ by field_simp))
   -- The squared differences around their conditional means.
   have h3 := tendstoInMeasure_div_of_integral_sq_le (c := fun i ↦ (b i : ℝ) * a i)
     (.of_forall fun i ↦
       (((hR (b i * a i)).sub (hV (b i * a i))).mono_exponent le_top).integrable_sq)
-    (.of_forall fun i ↦ integral_sq_sum_sq_increment_sub_le (fun x y ↦ hK (x, y)) (b i * a i))
+    (.of_forall fun i ↦ integral_sq_sum_sq_poissonIncrement_sub_le
+      (fun ω j ↦ by simpa only [Kernel.poissonIncrement_def] using hK (ω j, ω (j + 1))) (b i * a i))
     (((hb'.atTop_mul_atTop₀ ha').const_div_atTop (K ^ 2)).congr'
       (hpos.mono fun i ⟨_, _⟩ ↦ by push_cast; field_simp))
   -- The ergodic theorem for the conditional means.
@@ -379,6 +364,11 @@ private theorem tendstoInMeasure_sumSqBatch_div (hπ : κ.Invariant π)
   simp only [Pi.sub_apply, Function.comp_apply, Pi.smul_apply, smul_eq_mul, Nat.cast_mul]
   ring
 
+end Finite
+
+variable [Fintype S] [IsMarkovKernel κ] [Kernel.IsIrreducible Measure.count κ] {π : Measure S}
+  [IsProbabilityMeasure π] {a b : ℕ → ℕ}
+
 /-- **Consistency of batch means.** For a finite irreducible chain with stationary law `π`, started
 from any initial probability `ν`, the batch-means estimator with `a i → ∞` batches of length
 `b i → ∞` converges in probability to the asymptotic variance `σ²(f)`. Aperiodicity is not
@@ -392,12 +382,15 @@ theorem tendstoInMeasure_batchMeansVariance [DecidableEq S] (hπ : κ.Invariant 
   have hA := Kernel.isUnit_one_sub_transitionMatrix_add_stationaryMatrix (κ := κ) π
   have hg := Kernel.fundamentalMatrix_mulVec_sub_transitionMatrix_mulVec hπ hA f
   set g := κ.fundamentalMatrix π *ᵥ f
+  have hg' (x : S) : g x - ∫ y, g y ∂κ x = f x - m := by
+    simpa only [Kernel.transitionMatrix_mulVec, Pi.sub_apply] using congrFun hg x
   obtain ⟨C, hC⟩ := Finite.exists_le fun p : S × S ↦
-    max |g p.2 - (κ.transitionMatrix *ᵥ g) p.1| |g p.1 - g p.2|
-  have hD (x y : S) : |g y - (κ.transitionMatrix *ᵥ g) x| ≤ C := (le_max_left _ _).trans (hC (x, y))
+    max |g p.2 - ∫ z, g z ∂κ p.1| |g p.1 - g p.2|
+  have hD (ω : ℕ → S) (j : ℕ) : |κ.poissonIncrement g ω j| ≤ C := by
+    simpa only [Kernel.poissonIncrement_def] using (le_max_left _ _).trans (hC (ω j, ω (j + 1)))
   have hgC (x y : S) : |g x - g y| ≤ C := (le_max_right _ _).trans (hC (x, y))
   have ha' : Tendsto (fun i ↦ (a i : ℝ)) atTop atTop := tendsto_natCast_atTop_atTop.comp ha
-  have h1 := tendstoInMeasure_sumSqBatch_div (ν := ν) hπ (congrFun hg) hD hgC ha hb
+  have h1 := tendstoInMeasure_sumSqBatch_div (ν := ν) hπ hg' hD hgC ha hb
   rw [hπ.integral_variance_eq_sum_measureReal_mul_sub_sq,
     ← Kernel.asymptoticVariance_eq_of_sub_transitionMatrix_mulVec_eq hπ hA hg] at h1
   -- The centred sum of all terms.
@@ -409,7 +402,7 @@ theorem tendstoInMeasure_batchMeansVariance [DecidableEq S] (hπ : κ.Invariant 
       (u := fun i ↦ 4 * C ^ 2 * (b i * a i)) ?_ ?_
     · filter_upwards [ha.eventually_ge_atTop 1, hb.eventually_ge_atTop 1] with i hi hi'
       have hn : (1 : ℝ) ≤ b i * a i := by exact_mod_cast Nat.mul_pos hi' hi
-      refine (integral_sq_sum_sub_le (congrFun hg) hD hgC _).trans ?_
+      refine (integral_sq_sum_sub_le hg' hD hgC _).trans ?_
       push_cast
       nlinarith [mul_le_mul_of_nonneg_left hn (sq_nonneg C)]
     · refine (ha'.const_div_atTop (4 * C ^ 2)).congr' ?_
