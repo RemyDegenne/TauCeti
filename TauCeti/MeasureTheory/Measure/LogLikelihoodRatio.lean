@@ -6,9 +6,11 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
+public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Measure.LogLikelihoodRatio
 import TauCeti.Analysis.SpecialFunctions.Log.ENNRealLog.Basic
 import TauCeti.MeasureTheory.Measure.Decomposition.RNDeriv
+import TauCeti.MeasureTheory.Measure.PiWithDensity
 import TauCeti.MeasureTheory.Measure.Smul
 
 /-!
@@ -21,6 +23,9 @@ densities against a common reference measure `R` have log-likelihood ratio `log 
 
 An upper bound `μ ≤ c • ν` bounds the log-likelihood ratio `llr μ ν` above by `log c`, and two
 bounds `exp a • ν ≤ μ ≤ exp b • ν` put it in `[a, b]`.
+
+The log-likelihood ratio of two finite product measures is the sum of the log-likelihood ratios of
+the factors.
 
 The log-likelihood ratio is also compared with the extended logarithms `ENNReal.log` of the density
 `dμ/dν` and of the reverse density `dν/dμ`.
@@ -44,12 +49,23 @@ The log-likelihood ratio is also compared with the extended logarithms `ENNReal.
   `μ`-almost everywhere.
 * `MeasureTheory.lintegral_toENNReal_log_rnDeriv_le`: the positive part of `log (dν/dμ)` has lower
   integral at most `ν univ` against `μ`.
+* `MeasureTheory.llr_pi_ae_eq`: for σ-finite measures `μ i ≪ ν i`, indexed by a finite type,
+  `llr (Measure.pi μ) (Measure.pi ν) x = ∑ i, llr (μ i) (ν i) (x i)`, `Measure.pi μ`-almost
+  everywhere.
 
 ## References
 
 The statement of `TauCeti.llr_withDensity_ofReal_ae_eq` is adapted from `llr_ae_eq_log_sub_log` in
 the lean-CKSD project (<https://github.com/bjbraams/lean-CKSD>, `CKSD/Bayes/Evidence/Bounds.lean`),
 which assumes a σ-finite reference measure and positive densities.
+
+## Provenance
+
+`MeasureTheory.llr_pi_ae_eq` is adapted from LMLExplore
+(https://github.com/LeanMachineLearning/LMLExplore), commit
+`cfea14054091173f5a8178327b47a4b3918f5b0e`, Apache 2.0, Copyright (c) 2026 LMLExplore contributors:
+file `LMLExplore/MeasureTheory/Measure/LogLikelihoodRatio.lean`, declaration
+`MeasureTheory.llr_pi_ae_eq`.
 -/
 
 public section
@@ -206,5 +222,17 @@ arbitrary measures `μ` and `ν`. -/
 theorem lintegral_toENNReal_log_rnDeriv_le (μ ν : Measure α) :
     ∫⁻ x, (ENNReal.log (ν.rnDeriv μ x)).toENNReal ∂μ ≤ ν Set.univ :=
   (lintegral_mono fun _ ↦ ENNReal.toENNReal_log_le _).trans Measure.lintegral_rnDeriv_le
+
+/-- **The log-likelihood ratio of two products is the sum of the log-likelihood ratios of the
+factors.** For σ-finite measures `μ i ≪ ν i` indexed by a finite type, this holds almost everywhere
+for the product of the `μ i`. -/
+theorem llr_pi_ae_eq {ι : Type*} [Fintype ι] {α : ι → Type*} [∀ i, MeasurableSpace (α i)]
+    {μ ν : ∀ i, Measure (α i)} [∀ i, SigmaFinite (μ i)] [∀ i, SigmaFinite (ν i)]
+    (hμν : ∀ i, μ i ≪ ν i) :
+    llr (Measure.pi μ) (Measure.pi ν) =ᵐ[Measure.pi μ] fun x ↦ ∑ i, llr (μ i) (ν i) (x i) := by
+  have hpos : ∀ᵐ x ∂Measure.pi μ, ∀ i, 0 < ((μ i).rnDeriv (ν i) (x i)).toReal :=
+    ae_all_iff.2 fun i ↦ tendsto_eval_ae_ae.eventually (toReal_rnDeriv_pos (hμν i))
+  filter_upwards [(AbsolutelyContinuous.pi hμν).ae_le (rnDeriv_pi_ae_eq μ ν), hpos] with x hx h0
+  simp only [llr_def, hx, ENNReal.toReal_prod, Real.log_prod fun i _ ↦ (h0 i).ne']
 
 end MeasureTheory

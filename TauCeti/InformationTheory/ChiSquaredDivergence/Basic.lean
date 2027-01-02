@@ -108,18 +108,10 @@ theorem one_add_chiSqDiv_pi {ι : Type*} [Fintype ι] {X : ι → Type*}
     [∀ i, IsProbabilityMeasure (Q i)] :
     1 + chiSqDiv (Measure.pi P) (Measure.pi Q) = ∏ i, (1 + chiSqDiv (P i) (Q i)) := by
   by_cases h : ∀ i, P i ≪ Q i
-  · have hd : (Measure.pi P).rnDeriv (Measure.pi Q) =ᵐ[Measure.pi Q]
-        fun x ↦ ∏ i, (P i).rnDeriv (Q i) (x i) := by
-      rw [Measure.pi_eq_withDensity_prod_rnDeriv h]
-      exact Measure.rnDeriv_withDensity _ (Finset.measurable_prod _ fun i _ ↦
-        ((P i).measurable_rnDeriv (Q i)).comp (measurable_pi_apply i))
-    have hpi : Measure.pi P ≪ Measure.pi Q := by
-      rw [Measure.pi_eq_withDensity_prod_rnDeriv h]
-      exact withDensity_absolutelyContinuous _ _
-    simp_rw [one_add_chiSqDiv_of_absolutelyContinuous hpi,
+  · simp_rw [one_add_chiSqDiv_of_absolutelyContinuous (Measure.AbsolutelyContinuous.pi h),
       one_add_chiSqDiv_of_absolutelyContinuous (h _)]
-    rw [lintegral_congr_ae (hd.mono fun x hx ↦ by rw [hx]), ← lintegral_fintype_prod_eq_prod Q
-      fun i ↦ ((P i).measurable_rnDeriv (Q i)).pow_const 2]
+    rw [lintegral_congr_ae ((Measure.rnDeriv_pi_ae_eq P Q).mono fun x hx ↦ by rw [hx]),
+      ← lintegral_fintype_prod_eq_prod Q fun i ↦ ((P i).measurable_rnDeriv (Q i)).pow_const 2]
     simp_rw [Finset.prod_pow]
   · push Not at h
     obtain ⟨i, hi⟩ := h

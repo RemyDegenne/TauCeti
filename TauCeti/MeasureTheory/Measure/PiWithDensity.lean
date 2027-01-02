@@ -44,10 +44,23 @@ indicator-truncated densities.
   product measure weighted by a density invariant under it.
 * `MeasureTheory.Measure.pi_eq_withDensity_prod_rnDeriv`: a finite product of σ-finite measures
   `μ i ≪ ν i` has the product of the densities `d(μ i)/d(ν i)` as its density.
+* `MeasureTheory.Measure.rnDeriv_pi_ae_eq`: the Radon–Nikodym derivative of a finite product of
+  σ-finite measures with respect to another one is almost everywhere the product of the derivatives
+  of the factors, without absolute continuity.
 * `MeasureTheory.Measure.map_removeNth_withDensity_pi`: if a measure on `Fin (n + 1)`-tuples has an
   almost everywhere measurable density with respect to a product of σ-finite measures, its marginal
   without the coordinate `i` has as density the integral of the density over this coordinate.
 * `MeasureTheory.Measure.AbsolutelyContinuous.pi`: finite products preserve absolute continuity.
+
+## Provenance
+
+The statement of `MeasureTheory.Measure.rnDeriv_pi_ae_eq` is adapted from Statlib
+(https://github.com/stat-lib/statlib), commit `8c95743db43600d829d675bf3f8675be65e1ef10`,
+Apache 2.0, Copyright (c) 2026 Rémy Degenne: file
+`Statlib/ForMathlib/MeasureTheory/Measure/Decomposition/RNDerivProd.lean` by Rémy Degenne,
+declaration `MeasureTheory.Measure.rnDeriv_pi`. The proof is different: there it divides the
+densities with respect to the product of the `μ i + ν i`, here it restricts every `μ i` to a set of
+full `ν i`-measure on which it is absolutely continuous.
 -/
 
 public section
@@ -131,6 +144,37 @@ theorem pi_eq_withDensity_prod_rnDeriv {ι : Type*} [Fintype ι] {α : ι → Ty
     infer_instance
   rw [← TauCeti.pi_withDensity _ fun i => measurable_rnDeriv _ _]
   exact congrArg Measure.pi (funext fun i => (hμ i).symm)
+
+/-- The Radon–Nikodym derivative of a finite product of σ-finite measures `μ i` with respect to the
+product of the σ-finite measures `ν i` is almost everywhere the product of the derivatives of the
+factors. No absolute continuity is assumed. -/
+theorem rnDeriv_pi_ae_eq {ι : Type*} [Fintype ι] {α : ι → Type*}
+    [∀ i, MeasurableSpace (α i)] (μ ν : ∀ i, Measure (α i))
+    [∀ i, SigmaFinite (μ i)] [∀ i, SigmaFinite (ν i)] :
+    (Measure.pi μ).rnDeriv (Measure.pi ν) =ᵐ[Measure.pi ν]
+      fun x ↦ ∏ i, (μ i).rnDeriv (ν i) (x i) := by
+  -- `s i` has full measure for `ν i`, and the restriction of `μ i` to `s i` is dominated by `ν i`.
+  have hsing (i : ι) := mutuallySingular_singularPart (μ i) (ν i)
+  set s : ∀ i, Set (α i) := fun i ↦ (hsing i).nullSet
+  have hs (i : ι) : MeasurableSet (s i) := (hsing i).measurableSet_nullSet
+  have hac (i : ι) : (μ i).restrict (s i) ≪ ν i := by
+    rw [← singularPart_add_rnDeriv (μ i) (ν i), restrict_add, (hsing i).restrict_nullSet, zero_add]
+    exact restrict_le_self.absolutelyContinuous.trans (withDensity_absolutelyContinuous _ _)
+  have hνs (i : ι) : ∀ᵐ y ∂ν i, y ∈ s i := mem_ae_iff.2 (hsing i).measure_compl_nullSet
+  have hpi : ((Measure.pi μ).restrict (Set.univ.pi s)).rnDeriv (Measure.pi ν) =ᵐ[Measure.pi ν]
+      fun x ↦ ∏ i, ((μ i).restrict (s i)).rnDeriv (ν i) (x i) := by
+    rw [restrict_pi_pi, pi_eq_withDensity_prod_rnDeriv hac]
+    exact rnDeriv_withDensity _ (Finset.measurable_prod _ fun i _ ↦
+      (measurable_rnDeriv _ _).comp (measurable_pi_apply i))
+  have hcoord : ∀ᵐ x ∂Measure.pi ν, ∀ i, x i ∈ s i ∧
+      ((μ i).restrict (s i)).rnDeriv (ν i) (x i) = (s i).indicator ((μ i).rnDeriv (ν i)) (x i) :=
+    ae_all_iff.2 fun i ↦ tendsto_eval_ae_ae.eventually
+      ((hνs i).and (rnDeriv_restrict (μ i) (ν i) (hs i)))
+  filter_upwards [hpi, rnDeriv_restrict (Measure.pi μ) (Measure.pi ν) (.univ_pi hs), hcoord]
+    with x h1 h2 h3
+  rw [← Set.indicator_of_mem (Set.mem_univ_pi.2 fun i ↦ (h3 i).1) ((Measure.pi μ).rnDeriv _), ← h2,
+    h1]
+  exact Finset.prod_congr rfl fun i _ ↦ by rw [(h3 i).2, Set.indicator_of_mem (h3 i).1]
 
 /-- **Integrating out one coordinate**: if a measure on `Fin (n + 1)`-tuples has an almost
 everywhere measurable density `f` with respect to a product of σ-finite measures, then its image

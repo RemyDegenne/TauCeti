@@ -57,8 +57,9 @@ real density `f` with `0 ≤ f ≤ M` everywhere and `μ = f ν`.
 A measure `μ` is absolutely continuous with respect to `ν` exactly when the reverse density
 `dν/dμ` is positive `μ`-almost everywhere.
 
-For `μ ≪ ν` and a threshold `C`, splitting a set at the level `C` of `dμ/dν` bounds its
-`μ`-mass by `C` times its `ν`-mass plus the `μ`-mass of `{dμ/dν > C}`.
+For `μ ≪ ν` and a threshold `C`, splitting `μ` at the level `C` of `dμ/dν` bounds it by the sum of
+`C • ν` and of the restriction of `μ` to `{dμ/dν > C}`. In particular, the `μ`-mass of a set is at
+most `C` times its `ν`-mass plus the `μ`-mass of `{dμ/dν > C}`.
 
 ## Main results
 
@@ -104,11 +105,22 @@ For `μ ≪ ν` and a threshold `C`, splitting a set at the level `C` of `dμ/d�
   if `0 < dν/dμ` holds `μ`-almost everywhere;
   `MeasureTheory.Measure.absolutelyContinuous_iff_ae_rnDeriv_pos` is the equivalence, for σ-finite
   `μ` and `ν` with a Lebesgue decomposition with respect to `μ`.
-* `MeasureTheory.Measure.measure_le_mul_add_measure_lt_rnDeriv`,
-  `MeasureTheory.Measure.measureReal_le_mul_add_measureReal_lt_rnDeriv`: for `μ ≪ ν`,
-  `μ(A) ≤ C ν(A) + μ{dμ/dν > C}`.
+* `MeasureTheory.Measure.le_smul_add_restrict_lt_rnDeriv`: for `μ ≪ ν`, the measure `μ` is at most
+  the sum of `C • ν` and of the restriction of `μ` to `{dμ/dν > C}`;
+  `MeasureTheory.Measure.measure_le_mul_add_measure_lt_rnDeriv` and
+  `MeasureTheory.Measure.measureReal_le_mul_add_measureReal_lt_rnDeriv` are the bound
+  `μ(A) ≤ C ν(A) + μ{dμ/dν > C}` for a set `A`.
 * `MeasureTheory.Measure.measureReal_eq_setIntegral_rnDeriv_add_singularPart`: the mass of a set
   under a finite `μ` is the integral of `dμ/dν` plus the mass of the singular part.
+
+## Provenance
+
+`MeasureTheory.Measure.le_smul_add_restrict_lt_rnDeriv` is adapted from LMLExplore
+(https://github.com/LeanMachineLearning/LMLExplore), commit
+`cfea14054091173f5a8178327b47a4b3918f5b0e`, Apache 2.0, Copyright (c) 2026 LMLExplore contributors:
+file `LMLExplore/MeasureTheory/Measure/Decomposition/RadonNikodym.lean`, declaration
+`MeasureTheory.Measure.restrict_setOf_rnDeriv_le_le_smul`, which bounds the restriction of `μ` to
+`{dμ/dν ≤ C}` by `C • ν`.
 -/
 
 public section
@@ -426,32 +438,40 @@ theorem memLp_two_sqrt_toReal_rnDeriv_smul_iff {E : Type*} [NormedAddCommGroup E
   rw [memLp_iff_eLpNorm_of_ne_zero two_ne_zero, memLp_iff_eLpNorm_of_ne_zero two_ne_zero,
     eLpNorm_sqrt_toReal_rnDeriv_smul hνκ]
 
-/-- For `μ ≪ ν`, the `μ`-mass of a measurable set `A` is at most `C ν(A)` plus the `μ`-mass of
-the set where `dμ/dν > C`. -/
-theorem measure_le_mul_add_measure_lt_rnDeriv {μ ν : Measure α} [HaveLebesgueDecomposition μ ν]
-    (hμν : μ ≪ ν) {A : Set α} (hA : MeasurableSet A) (C : ℝ≥0) :
-    μ A ≤ C * ν A + μ {x | (C : ℝ≥0∞) < μ.rnDeriv ν x} := by
-  set B := {x | (C : ℝ≥0∞) < μ.rnDeriv ν x}
+/-- **Change of measure with an exceptional set.** For `μ ≪ ν`, the measure `μ` is at most the sum
+of `C • ν` and of its restriction to the set where `dμ/dν > C`. -/
+theorem le_smul_add_restrict_lt_rnDeriv {μ ν : Measure α} [HaveLebesgueDecomposition μ ν]
+    (hμν : μ ≪ ν) (C : ℝ≥0∞) : μ ≤ C • ν + μ.restrict {x | C < μ.rnDeriv ν x} := by
+  set B := {x | C < μ.rnDeriv ν x}
   have hB : MeasurableSet B := measurableSet_lt measurable_const (measurable_rnDeriv _ _)
-  calc μ A ≤ μ (A \ B) + μ B :=
-        (measure_mono (Set.subset_union_left.trans Set.sdiff_union_self.symm.subset)).trans
-          (measure_union_le _ _)
-    _ = (∫⁻ x in A \ B, μ.rnDeriv ν x ∂ν) + μ B := by
-        rw [setLIntegral_rnDeriv' hμν (hA.diff hB)]
-    _ ≤ (∫⁻ _ in A \ B, (C : ℝ≥0∞) ∂ν) + μ B := by
-        gcongr 1
-        exact setLIntegral_mono' (hA.diff hB) fun x hx ↦ not_lt.1 hx.2
-    _ ≤ C * ν A + μ B := by
-        rw [setLIntegral_const]
-        gcongr
-        exact Set.sdiff_subset
+  have h : μ.restrict Bᶜ ≤ C • ν :=
+    calc μ.restrict Bᶜ = (ν.restrict Bᶜ).withDensity (μ.rnDeriv ν) := by
+          rw [← restrict_withDensity hB.compl, withDensity_rnDeriv_eq _ _ hμν]
+      _ ≤ (ν.restrict Bᶜ).withDensity fun _ ↦ C :=
+          withDensity_mono (ae_restrict_of_forall_mem hB.compl fun _ hx ↦ not_lt.1 hx)
+      _ ≤ C • ν := by
+          rw [withDensity_const]
+          gcongr
+          exact restrict_le_self
+  calc μ = μ.restrict Bᶜ + μ.restrict B := by rw [add_comm, restrict_add_restrict_compl hB]
+    _ ≤ C • ν + μ.restrict B := by gcongr
 
-/-- For finite measures `μ ≪ ν`, the real `μ`-mass of a measurable set `A` is at most `C ν(A)`
-plus the real `μ`-mass of the set where `dμ/dν > C`. -/
+/-- For `μ ≪ ν`, the `μ`-mass of a set `A` is at most `C ν(A)` plus the `μ`-mass of the set where
+`dμ/dν > C`. -/
+theorem measure_le_mul_add_measure_lt_rnDeriv {μ ν : Measure α} [HaveLebesgueDecomposition μ ν]
+    (hμν : μ ≪ ν) (A : Set α) (C : ℝ≥0) :
+    μ A ≤ C * ν A + μ {x | (C : ℝ≥0∞) < μ.rnDeriv ν x} := by
+  refine (le_smul_add_restrict_lt_rnDeriv hμν C A).trans ?_
+  rw [add_apply, smul_apply, smul_eq_mul, ← restrict_apply_univ {x | (C : ℝ≥0∞) < μ.rnDeriv ν x}]
+  gcongr
+  exact A.subset_univ
+
+/-- For finite measures `μ ≪ ν`, the real `μ`-mass of a set `A` is at most `C ν(A)` plus the real
+`μ`-mass of the set where `dμ/dν > C`. -/
 theorem measureReal_le_mul_add_measureReal_lt_rnDeriv {μ ν : Measure α} [IsFiniteMeasure μ]
-    [IsFiniteMeasure ν] (hμν : μ ≪ ν) {A : Set α} (hA : MeasurableSet A) (C : ℝ≥0) :
+    [IsFiniteMeasure ν] (hμν : μ ≪ ν) (A : Set α) (C : ℝ≥0) :
     μ.real A ≤ C * ν.real A + μ.real {x | (C : ℝ≥0∞) < μ.rnDeriv ν x} := by
-  have h := ENNReal.toReal_mono (by finiteness) (measure_le_mul_add_measure_lt_rnDeriv hμν hA C)
+  have h := ENNReal.toReal_mono (by finiteness) (measure_le_mul_add_measure_lt_rnDeriv hμν A C)
   rwa [ENNReal.toReal_add (by finiteness) (by finiteness), ENNReal.toReal_mul,
     ENNReal.coe_toReal] at h
 

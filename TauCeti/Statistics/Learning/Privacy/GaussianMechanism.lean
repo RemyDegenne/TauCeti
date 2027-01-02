@@ -156,13 +156,9 @@ theorem measureReal_gaussianMechanism_le (f : α → ι → ℝ) {s : ℝ≥0} (
     (∑ j, (a j - b j) ^ 2).toNNReal) (by simpa using hpos)
     (by simp [Matrix.dotProduct_self_eq_sum_sq, Pi.sub_apply, hpos.le]) ε
   rw [← gaussianMechanism_def, Real.coe_sqrt, Real.coe_toNNReal _ hpos.le] at hloss
-  refine (measureReal_mono (subset_toMeasurable (gaussianMechanism f s D') A)).trans ?_
-  refine (Measure.measureReal_le_mul_add_measureReal_lt_rnDeriv hac
-    (measurableSet_toMeasurable _ _) (exp ε).toNNReal).trans ?_
+  refine (Measure.measureReal_le_mul_add_measureReal_lt_rnDeriv hac A (exp ε).toNNReal).trans ?_
   rw [Real.coe_toNNReal _ (exp_pos ε).le, ← hloss]
-  refine add_le_add (by simp only [measureReal_def, measure_toMeasurable, le_refl]) ?_
-  apply le_of_eq
-  apply measureReal_congr
+  refine add_le_add_right (le_of_eq (measureReal_congr ?_)) _
   filter_upwards [hac.ae_le hrn] with y hy
   simp only [ENNReal.ofNNReal_toNNReal, hy, L]
   rw [ENNReal.ofReal_lt_ofReal_iff (exp_pos _), exp_lt_exp]

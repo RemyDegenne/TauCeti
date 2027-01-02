@@ -132,7 +132,7 @@ theorem isContiguous_of_absolutelyContinuous_of_uniformlyIntegrable {ι : Type*}
     [∀ i, IsFiniteMeasure (P i)] [∀ i, IsFiniteMeasure (Q i)] (hac : ∀ i, Q i ≪ P i)
     (hui : ∀ ε > 0, ∃ C : ℝ≥0, ∀ i, (Q i).real {ω | (C : ℝ≥0∞) < (Q i).rnDeriv (P i) ω} ≤ ε) :
     IsContiguous l P Q := by
-  intro A hA hP
+  intro A _ hP
   refine tendsto_order.2 ⟨fun a ha ↦ .of_forall fun i ↦ ha.trans_le measureReal_nonneg,
     fun ε hε ↦ ?_⟩
   obtain ⟨C, hC⟩ := hui (ε / 2) (half_pos hε)
@@ -140,6 +140,6 @@ theorem isContiguous_of_absolutelyContinuous_of_uniformlyIntegrable {ι : Type*}
     simpa using hP.const_mul (C : ℝ)
   filter_upwards [(tendsto_order.1 hCP).2 (ε / 2) (half_pos hε)] with i hi
   -- the bound `Q i (A i) ≤ C P i (A i) + Q i {dQ i / dP i > C}`
-  linarith [Measure.measureReal_le_mul_add_measureReal_lt_rnDeriv (hac i) (hA i) C, hC i]
+  linarith [Measure.measureReal_le_mul_add_measureReal_lt_rnDeriv (hac i) (A i) C, hC i]
 
 end TauCeti
