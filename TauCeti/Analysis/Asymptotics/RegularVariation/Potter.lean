@@ -28,6 +28,8 @@ Let `U` be measurable and regularly varying with index `ρ`.
 
 * `TauCeti.IsRegularlyVarying.potter_bound`: for `ε > 0` and `C > 1`,
   `U y / U x ≤ C max ((y / x) ^ (ρ + ε)) ((y / x) ^ (ρ - ε))` for all large `x` and `y`.
+* `TauCeti.IsRegularlyVarying.exists_forall_le_mul_rpow_mul`: if `σ > -ρ` and `C > 1`, then
+  `U x ≤ C (y / x) ^ σ U y` for all large `x` and all `y ≥ x`.
 * `TauCeti.IsRegularlyVarying.exists_forall_le_mul_of_pos`: if `ρ > 0` and `C > 1`, then
   `U x ≤ C U y` for all large `x` and all `y ≥ x`.
 * `TauCeti.IsRegularlyVarying.potter_bound_of_abs_log_le`: if `x₁ > 0` and `log (U x)` is bounded on
@@ -174,20 +176,30 @@ theorem IsRegularlyVarying.potter_bound (h : IsRegularlyVarying ρ U) (hU : Meas
   exact (le_abs_self _).trans
     (abs_div_le_mul_max_rpow_of_abs_log_sub_le hx' hy' (one_pos.trans hC) hs)
 
+/-- **Potter's lower bound on the growth.** Let `U` be measurable and regularly varying with index
+`ρ`, and let `σ > -ρ` and `C > 1`. Beyond some `x₀ > 0`, the function `U` is positive and
+`U x ≤ C (y / x) ^ σ U y` for `x ≤ y`. -/
+theorem IsRegularlyVarying.exists_forall_le_mul_rpow_mul (h : IsRegularlyVarying ρ U)
+    (hU : Measurable U) {σ C : ℝ} (hσ : -ρ < σ) (hC : 1 < C) :
+    ∃ x₀ : ℝ, 0 < x₀ ∧ (∀ x ≥ x₀, 0 < U x) ∧
+      ∀ x y : ℝ, x₀ ≤ x → x ≤ y → U x ≤ C * (y / x) ^ σ * U y := by
+  obtain ⟨x₀, hx₀, hpos, hpot⟩ := h.potter_bound hU (neg_lt_iff_pos_add.1 hσ) hC
+  refine ⟨x₀, hx₀, hpos, fun x y hx hxy ↦ ?_⟩
+  have hx0 := hx₀.trans_le hx
+  have hy0 := hx0.trans_le hxy
+  have hle := hpot y x (hx.trans hxy) hx
+  rw [max_eq_right (rpow_le_rpow_of_exponent_ge (div_pos hx0 hy0) ((div_le_one hy0).2 hxy)
+    (by linarith)), sub_add_cancel_right, rpow_neg (div_pos hx0 hy0).le,
+    ← inv_rpow (div_pos hx0 hy0).le, inv_div] at hle
+  exact (div_le_iff₀ (hpos y (hx.trans hxy))).1 hle
+
 /-- A measurable function regularly varying with positive index is nondecreasing near `∞` up to any
 constant factor `C > 1`: beyond some `x₀`, it is positive and `U x ≤ C * U y` for `x ≤ y`. -/
 theorem IsRegularlyVarying.exists_forall_le_mul_of_pos (h : IsRegularlyVarying ρ U)
     (hU : Measurable U) (hρ : 0 < ρ) {C : ℝ} (hC : 1 < C) :
     ∃ x₀ : ℝ, 0 < x₀ ∧ (∀ x ≥ x₀, 0 < U x) ∧ ∀ x y : ℝ, x₀ ≤ x → x ≤ y → U x ≤ C * U y := by
-  obtain ⟨x₀, hx₀, hpos, hpot⟩ := h.potter_bound hU hρ hC
-  refine ⟨x₀, hx₀, hpos, fun x y hx hxy ↦ ?_⟩
-  have hy := hx.trans hxy
-  have hy0 := hx₀.trans_le hy
-  have hr0 : 0 ≤ x / y := div_nonneg (hx₀.le.trans hx) hy0.le
-  have hr1 : x / y ≤ 1 := (div_le_one hy0).2 hxy
-  refine (div_le_iff₀ (hpos y hy)).1 ((hpot y x hy hx).trans
-    (mul_le_of_le_one_right (one_pos.trans hC).le (max_le ?_ ?_))) <;>
-  exact rpow_le_one hr0 hr1 (by linarith)
+  simpa only [rpow_zero, mul_one] using
+    h.exists_forall_le_mul_rpow_mul hU (σ := 0) (by linarith) hC
 
 /-- **Potter's bounds on a prescribed half-line.** Let `U` be measurable and regularly varying with
 index `ρ`, let `x₁ > 0`, and suppose that `log (U x)` is bounded on `[x₁, M]` for every `M`. Then,

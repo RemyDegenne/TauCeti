@@ -13,16 +13,17 @@ public import Mathlib.Probability.Kernel.Defs
 
 The exponential kernel `p ↦ e^{-xp}` of the Laplace transform on `ℝ≥0`, as a plain function
 and as a bundled bounded continuous function, together with its basic bounds and its
-integrability against finite measures. Its extended-nonnegative-valued integral against a measure
-is `TauCeti.laplaceTransformENN`. Applying this transform fibrewise to a transition kernel gives
-`ProbabilityTheory.Kernel.laplaceTransform`. This lightweight module is shared by the Chafaï
-approximating-measure machinery and the Laplace-representation theory, which otherwise do not
-depend on each other.
+integrability, in particular against finite measures. Its extended-nonnegative-valued integral
+against a measure is `TauCeti.laplaceTransformENN`. Applying this transform fibrewise to a
+transition kernel gives `ProbabilityTheory.Kernel.laplaceTransform`. This lightweight module is
+shared by the Chafaï approximating-measure machinery and the Laplace-representation theory, which
+otherwise do not depend on each other.
 
 ## Main declarations
 
 * `TauCeti.laplaceKernelBoundedContinuous`: the kernel as a bounded continuous function.
 * `TauCeti.integrable_exp_neg_mul`: the kernel is integrable against any finite measure.
+* `TauCeti.integrable_exp_neg_mul_of_le`: integrability of the kernel passes to larger parameters.
 * `TauCeti.tendsto_setLIntegral_ofReal_exp_neg_mul_toReal_nhdsGE_zero`: for an extended
   nonnegative `T`, the integral of `e^{-q T}` over `{T < ∞}` tends to `μ {T < ∞}` as `q` decreases
   to `0`.
@@ -77,6 +78,14 @@ lemma integrable_exp_neg_mul (μ : Measure ℝ≥0) [IsFiniteMeasure μ] {x : �
     Integrable (fun p : ℝ≥0 => Real.exp (-(x * (p : ℝ)))) μ := by
   have h := (laplaceKernelBoundedContinuous hx).integrable μ
   rwa [funext (laplaceKernelBoundedContinuous_apply hx)] at h
+
+/-- If the Laplace kernel is integrable at some parameter, it is integrable at every larger one. The
+measure may be infinite, and the parameters may be negative. -/
+lemma integrable_exp_neg_mul_of_le {μ : Measure ℝ≥0} {s t : ℝ}
+    (hs : Integrable (fun p : ℝ≥0 => Real.exp (-(s * (p : ℝ)))) μ) (hst : s ≤ t) :
+    Integrable (fun p : ℝ≥0 => Real.exp (-(t * (p : ℝ)))) μ :=
+  hs.mono' (by fun_prop) <| .of_forall fun p => by
+    simpa only [Real.norm_eq_abs, Real.abs_exp, neg_mul] using p.exp_neg_mul_antitone hst
 
 /-- Monotone convergence for the exponentially damped functions `exp (-(ε n * x)) * q x`, where
 `ε n` decreases to `0` and `q` is almost everywhere measurable. -/

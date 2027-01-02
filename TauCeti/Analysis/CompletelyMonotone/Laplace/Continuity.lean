@@ -241,24 +241,25 @@ private theorem tendsto_setIntegral_exp_neg_mul {μ : ℕ → Measure ℝ≥0} {
 
 /-! ## Measures with infinite mass -/
 
-/-- **Convergence of mass functions.** If measures `μ k` on `ℝ≥0` have integrable exponential
-kernels at every positive parameter, and their Laplace transforms converge on `(0, ∞)` to a
-function `F` that the measure `ν` represents there, then the mass functions of `μ k` converge to
-that of `ν` at every point `v` that `ν` does not charge. -/
+/-- **Convergence of mass functions.** Let the Laplace transforms of measures `μ k` on `ℝ≥0`
+converge on `(0, ∞)` to a function `F` that the measure `ν` represents there, and suppose that the
+exponential kernel is integrable against `μ k` at some parameter `t₀`, for all large `k`. Then
+the mass functions of `μ k` converge to that of `ν` at every point `v` that `ν` does not charge. -/
 theorem RepresentsLaplaceOnIoi.tendsto_massFunction {μ : ℕ → Measure ℝ≥0} {F : ℝ → ℝ}
-    {ν : Measure ℝ≥0} (hν : RepresentsLaplaceOnIoi ν F)
-    (hμ : ∀ k, ∀ t > (0 : ℝ), Integrable (fun p : ℝ≥0 ↦ Real.exp (-(t * p))) (μ k))
+    {ν : Measure ℝ≥0} (hν : RepresentsLaplaceOnIoi ν F) {t₀ : ℝ}
+    (hμ : ∀ᶠ k in atTop, Integrable (fun p : ℝ≥0 ↦ Real.exp (-(t₀ * p))) (μ k))
     (hF : ∀ t > (0 : ℝ), Tendsto (fun k ↦ laplaceTransform (μ k) t) atTop (𝓝 (F t)))
     {v : ℝ} (hv : ν {p : ℝ≥0 | (p : ℝ) = v} = 0) :
     Tendsto (fun k ↦ massFunction (μ k) v) atTop (𝓝 (massFunction ν v)) := by
   rcases eq_or_ne ν 0 with rfl | hν₀
-  · -- If `ν = 0`, then `U v ≤ e^{v} ∫ e^{-p} dμ k → 0`.
-    have hlim := (hF 1 one_pos).const_mul (Real.exp (1 * v))
-    rw [hν.eq_laplaceTransform one_pos, laplaceTransform_zero_measure, mul_zero] at hlim
+  · -- If `ν = 0`, then `U v ≤ e^{t v} ∫ e^{-tp} dμ k → 0` for `t = max t₀ 1`.
+    have ht : 0 < max t₀ 1 := lt_max_of_lt_right one_pos
+    have hlim := (hF _ ht).const_mul (Real.exp (max t₀ 1 * v))
+    rw [hν.eq_laplaceTransform ht, laplaceTransform_zero_measure, mul_zero] at hlim
     rw [massFunction_zero_measure]
-    exact tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hlim
-      (fun k ↦ massFunction_nonneg _ _)
-      fun k ↦ massFunction_le_exp_mul_laplaceTransform zero_le_one (hμ k 1 one_pos) v
+    exact squeeze_zero' (.of_forall fun k ↦ massFunction_nonneg _ _)
+      (hμ.mono fun k hk ↦ massFunction_le_exp_mul_laplaceTransform ht.le
+        (integrable_exp_neg_mul_of_le hk (le_max_left _ _)) v) hlim
   -- Otherwise squeeze `U v` between `∫_{[0, v]} e^{-ap} dμ k` and `e^{av}` times it, as `a ↓ 0`.
   have hexp (C : ℝ) : Tendsto (fun a ↦ Real.exp (-(a * v)) * C) (𝓝[>] 0) (𝓝 C) := by
     have : Continuous fun a : ℝ ↦ Real.exp (-(a * v)) * C := by fun_prop
@@ -298,6 +299,6 @@ theorem tendsto_massFunction_of_tendsto_laplaceTransform {μ : ℕ → Measure �
     isCompletelyMonotoneOnIoi_of_tendsto (F := fun k ↦ laplaceTransform (μ k))
       (.of_forall fun k ↦ isCompletelyMonotoneOnIoi_laplaceTransform (μ k) (hμ k)) hF
   obtain ⟨ν, hν⟩ := exists_representsLaplaceOnIoi_of_isCompletelyMonotoneOnIoi hcm
-  exact ⟨ν, hν, fun v hv ↦ hν.tendsto_massFunction hμ hF hv⟩
+  exact ⟨ν, hν, fun v hv ↦ hν.tendsto_massFunction (.of_forall fun k ↦ hμ k 1 one_pos) hF hv⟩
 
 end TauCeti
