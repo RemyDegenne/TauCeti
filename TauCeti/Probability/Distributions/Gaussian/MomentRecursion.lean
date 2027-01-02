@@ -88,11 +88,6 @@ theorem integral_sub_mul_prod_affine_gaussianReal {𝕜 : Type*} [RCLike 𝕜] (
   simp_rw [← RCLike.real_smul_eq_coe_mul]
   rw [integral_sub_smul_eq_smul_integral_deriv_gaussianReal m v _
     (fun x : ℝ ↦ (hder x).differentiableAt)
-    (by
-      simpa [L, sub_eq_add_neg, RCLike.real_smul_eq_coe_mul, RCLike.ofReal_sub,
-        RCLike.algebraMap_eq_ofReal, mul_comm] using
-        IsGaussian.integrable_clm_add_mul_prod (gaussianReal m v) s
-          (RCLike.ofRealCLM : ℝ →L[ℝ] 𝕜) (-(m : 𝕜)) L b)
     (by rw [hdf]; exact integrable_finsetSum s fun i _ ↦ (hint _).const_mul _), hdf,
     integral_finsetSum _ (fun i _ ↦ (hint _).const_mul _)]
   simp_rw [integral_const_mul]

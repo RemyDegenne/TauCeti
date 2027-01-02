@@ -107,8 +107,7 @@ private theorem integral_mul_steinTestFunction_gaussianReal (v : ℝ≥0) :
     ∫ x, x * steinTestFunction x ∂gaussianReal 0 v =
       v * ∫ x, deriv steinTestFunction x ∂gaussianReal 0 v := by
   simpa using integral_sub_mul_eq_mul_integral_deriv_gaussianReal 0 v steinTestFunction
-    (contDiff_steinTestFunction.differentiable one_ne_zero)
-    (by simpa using integrable_mul_steinTestFunction _) (integrable_deriv_steinTestFunction _)
+    (contDiff_steinTestFunction.differentiable one_ne_zero) (integrable_deriv_steinTestFunction _)
 
 /-- Against every centred normal law, `E f′(X) > 0`: at `v = 0` it is `f′(0) = 1`, and for
 `v ≠ 0` it is `E[X f(X)] / v`, the mean of a nonnegative continuous function that is positive at

@@ -192,13 +192,14 @@ private lemma integral_inner_mul_comp_eq [FiniteDimensional ℝ E] [MeasurableSp
       ((hasFDerivAt_id u).const_smul b).const_add (a • w)
     exact ((hφ.differentiable one_ne_zero _).hasDerivAt.comp_hasFDerivAt _
       (hg.differentiable one_ne_zero _).hasFDerivAt).comp u h1
-  have hFJ (u : E) : fderiv ℝ (fun u ↦ φ (g (a • w + b • u))) u (gradient g w) =
+  have hFJ (u : E) : lineDeriv ℝ (fun u ↦ φ (g (a • w + b • u))) u (gradient g w) =
       b * (deriv φ (g (a • w + b • u)) * ⟪gradient g (a • w + b • u), gradient g w⟫) := by
-    rw [(hF u).fderiv, inner_gradient_left]
+    rw [((hF u).hasLineDerivAt _).lineDeriv, inner_gradient_left]
     simp
   rw [← integral_const_mul]
   simp_rw [← hFJ]
-  exact integral_inner_smul_stdGaussian (gradient g w) (fun u ↦ (hF u).differentiableAt) h₁
+  exact integral_inner_smul_stdGaussian (gradient g w)
+    (fun u ↦ ((hF u).hasLineDerivAt _).lineDifferentiableAt) h₁
     ((h₂.const_mul b).congr (.of_forall fun u ↦ (hFJ u).symm))
 
 /-- **Rotation and integration by parts.** For `θ`, with `s = sin θ` and `c = cos θ`,

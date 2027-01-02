@@ -76,7 +76,7 @@ theorem eq_gaussianReal_iff_integral_stein (μ : Measure ℝ) [IsProbabilityMeas
     have hxf : Integrable (fun x => x * f x) (gaussianReal 0 1) :=
       (continuous_id.mul hf.continuous).integrable_of_hasCompactSupport hs.mul_left
     rw [integral_sub hdf hxf, integral_mul_eq_integral_deriv_gaussianReal f
-      (hf.differentiable one_ne_zero) hxf hdf, sub_self]
+      (hf.differentiable one_ne_zero) hdf, sub_self]
   intro H
   -- A nonnegative bump `ρ` with `∫ ρ dγ > 0`, used to normalize test functions.
   have : (gaussianReal 0 1).IsOpenPosMeasure :=

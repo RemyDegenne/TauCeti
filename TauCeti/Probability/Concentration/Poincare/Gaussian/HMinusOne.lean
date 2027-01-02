@@ -38,8 +38,6 @@ theorem hMinusOneNorm_gaussianReal_sub (m : ℝ) (v : ℝ≥0) :
     have hdc : HasCompactSupport (deriv g) := hc.deriv
     -- Gaussian integration by parts.
     rw [integral_sub_mul_eq_mul_integral_deriv_gaussianReal m v g hg1
-      (((continuous_id.sub continuous_const).mul hg.continuous).integrable_of_hasCompactSupport
-        hc.mul_left)
       (hdg.integrable_of_hasCompactSupport hdc)]
     simp only [← norm_deriv_eq_norm_fderiv, Real.norm_eq_abs, sq_abs] at he
     rw [← ENNReal.ofReal_coe_nnreal]

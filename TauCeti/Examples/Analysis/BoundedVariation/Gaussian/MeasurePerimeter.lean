@@ -37,7 +37,6 @@ private theorem integral_divergenceCLM_gaussianReal (X : 𝓓((⊤ : Opens ℝ),
   simp_rw [divergenceCLM_apply_eq_deriv]
   exact (Probability.integral_mul_eq_integral_deriv_gaussianReal X
     (X.contDiff.differentiable (by simp))
-    ((continuous_id.mul X.continuous).integrable_of_hasCompactSupport X.hasCompactSupport.mul_left)
     ((X.contDiff.continuous_deriv (by simp)).integrable_of_hasCompactSupport
       X.hasCompactSupport.deriv)).symm
 

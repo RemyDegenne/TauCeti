@@ -39,47 +39,6 @@ open scoped NNReal ENNReal
 
 namespace TauCeti.Probability
 
-/-- The integral of `|x - m|` under `N(m, v)` over the points `x` that `t` separates from `m` is
-`v` times the density at `t`. -/
-private theorem lintegral_indicator_uIoc_gaussianReal (m : ℝ) (v : ℝ≥0) (t : ℝ) :
-    ∫⁻ x, (uIoc m x).indicator (fun _ ↦ ENNReal.ofReal |x - m|) t ∂gaussianReal m v =
-      v * gaussianPDF m v t := by
-  rcases eq_or_ne v 0 with rfl | hv
-  · simp
-  have := nullSingletonClass_gaussianReal (μ := m) hv
-  have hint := integrable_sub_gaussianReal m v
-  have hv0 : (v : ℝ≥0∞) * gaussianPDF m v t = ENNReal.ofReal (v * gaussianPDFReal m v t) := by
-    rw [ENNReal.ofReal_mul v.coe_nonneg, ENNReal.ofReal_coe_nnreal, gaussianPDF]
-  rw [hv0]
-  rcases lt_or_ge m t with hmt | htm
-  · -- To the right of `m`, `t` separates `x` from `m` when `t ≤ x`.
-    have hind (x : ℝ) : (uIoc m x).indicator (fun _ ↦ ENNReal.ofReal |x - m|) t =
-        (Ici t).indicator (fun x ↦ ENNReal.ofReal (x - m)) x := by
-      by_cases hx : t ≤ x
-      · rw [indicator_of_mem (mem_uIoc.2 (Or.inl ⟨hmt, hx⟩)), indicator_of_mem (mem_Ici.2 hx),
-          abs_of_nonneg (by linarith)]
-      · rw [indicator_of_notMem (by simp [mem_uIoc, hx, hmt.not_ge]),
-          indicator_of_notMem (by simpa using hx)]
-    simp only [hind]
-    rw [lintegral_indicator measurableSet_Ici, ← setLIntegral_congr Ioi_ae_eq_Ici,
-      ← setIntegral_Ioi_sub_gaussianReal, ofReal_integral_eq_lintegral_ofReal hint.integrableOn]
-    exact (ae_restrict_iff' measurableSet_Ioi).2 (ae_of_all _ fun x hx ↦
-      sub_nonneg.2 (hmt.trans hx).le)
-  · -- To the left of `m`, `t` separates `x` from `m` when `x < t`.
-    have hind (x : ℝ) : (uIoc m x).indicator (fun _ ↦ ENNReal.ofReal |x - m|) t =
-        (Iio t).indicator (fun x ↦ ENNReal.ofReal (-(x - m))) x := by
-      by_cases hx : x < t
-      · rw [indicator_of_mem (mem_uIoc.2 (Or.inr ⟨hx, htm⟩)), indicator_of_mem (mem_Iio.2 hx),
-          abs_of_nonpos (by linarith)]
-      · rw [indicator_of_notMem (by simp [mem_uIoc, hx, htm.not_gt]),
-          indicator_of_notMem (by simpa using hx)]
-    simp only [hind]
-    rw [lintegral_indicator measurableSet_Iio, setLIntegral_congr Iio_ae_eq_Iic,
-      ← neg_neg ((v : ℝ) * _), ← setIntegral_Iic_sub_gaussianReal, ← integral_neg]
-    refine (ofReal_integral_eq_lintegral_ofReal hint.neg.integrableOn ?_).symm
-    exact (ae_restrict_iff' measurableSet_Iic).2 (ae_of_all _ fun x hx ↦
-      neg_nonneg.2 (sub_nonpos.2 (le_trans hx htm)))
-
 /-- **Gaussian integration by parts for Stieltjes functions**, in `[0, ∞]`: under `N(m, v)` with
 density `φ`, the integral of `(x - m) (S x - S m)`, which is nonnegative, is `v ∫ φ dS`. -/
 theorem lintegral_sub_mul_sub_gaussianReal (m : ℝ) (v : ℝ≥0) (S : StieltjesFunction ℝ) :

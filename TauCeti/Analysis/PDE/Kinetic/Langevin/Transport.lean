@@ -218,10 +218,12 @@ private theorem inv_mul_integral_fderiv_apply_zero_mk (hβ : 0 ≤ β) (hd : Dif
   rw [integral_prod _ h₂, integral_prod _ h₃, ← integral_const_mul]
   refine integral_congr_ae ?_
   filter_upwards [h₂.prod_right_ae, h₃.prod_right_ae] with x hx₂ hx₃
-  simp_rw [fun v ↦ (hd (x, v)).fderiv_apply_zero_mk (∇ Φ x)] at hx₂ ⊢
+  have hdx : Differentiable ℝ fun v ↦ f (x, v) := by fun_prop
+  simp_rw [fun v ↦ (hd (x, v)).fderiv_apply_zero_mk (∇ Φ x),
+    ← (hdx _).lineDeriv_eq_fderiv] at hx₂ ⊢
   simpa [mul_comm] using (Probability.integral_inner_sub_smul_multivariateGaussian
     (inv_nonneg.2 hβ) (m := 0) (∇ Φ x) (f := fun v ↦ f (x, v))
-    (by fun_prop) (by simpa [mul_comm] using hx₃) hx₂).symm
+    (fun v ↦ (hdx v).lineDifferentiableAt) (by simpa [mul_comm] using hx₃) hx₂).symm
 
 /-- **The transport part of the Langevin generator has integral zero**: `∫ A f dμ_{Φ,β} = 0` for
 `β ≥ 0`, `Φ` of class `C¹`, and `f` of class `C¹` that vanishes for positions outside a compact set
