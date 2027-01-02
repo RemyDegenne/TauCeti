@@ -75,9 +75,8 @@ example : |rexp (-2 ^ 2 / 2) / 2 - 0.067668| < 5e-7 := by
 
 /-- `1 - Φ(1) = 0.158655`. -/
 example : |(1 - cdf (gaussianReal 0 1) 1) - 0.158655| < 5e-7 := by
-  have hlo := mul_sum_range_two_mul_le_cdf_gaussianReal_sub_half zero_le_one (by norm_num) 5
-  have hhi := cdf_gaussianReal_sub_half_le_mul_sum_range_two_mul_add_one zero_le_one
-    (by norm_num) 5
+  have hlo := mul_sum_range_two_mul_le_cdf_gaussianReal_sub_half zero_le_one 5
+  have hhi := cdf_gaussianReal_sub_half_le_mul_sum_range_two_mul_add_one zero_le_one 5
   have h1 := inv_sqrt_two_mul_pi_gt_d8
   have h2 := inv_sqrt_two_mul_pi_lt_d8
   rw [one_div √(2 * π)] at hlo hhi
@@ -88,9 +87,8 @@ example : |(1 - cdf (gaussianReal 0 1) 1) - 0.158655| < 5e-7 := by
 
 /-- `1 - Φ(2) = 0.022750`. -/
 example : |(1 - cdf (gaussianReal 0 1) 2) - 0.022750| < 5e-7 := by
-  have hlo := mul_sum_range_two_mul_le_cdf_gaussianReal_sub_half zero_le_two (by norm_num) 8
-  have hhi := cdf_gaussianReal_sub_half_le_mul_sum_range_two_mul_add_one zero_le_two
-    (by norm_num) 8
+  have hlo := mul_sum_range_two_mul_le_cdf_gaussianReal_sub_half zero_le_two 8
+  have hhi := cdf_gaussianReal_sub_half_le_mul_sum_range_two_mul_add_one zero_le_two 8
   have h1 := inv_sqrt_two_mul_pi_gt_d8
   have h2 := inv_sqrt_two_mul_pi_lt_d8
   rw [div_eq_mul_inv 2 √(2 * π)] at hlo hhi

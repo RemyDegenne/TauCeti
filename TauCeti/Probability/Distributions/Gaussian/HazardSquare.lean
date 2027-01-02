@@ -85,7 +85,7 @@ private theorem gaussianHazard_three_halves_gt :
   have hc : (1823572851897 : ℝ) / 1679399321600 / √(2 * π) ≤
       cdf (gaussianReal 0 1) (3 / 2) - 1 / 2 := by
     convert mul_sum_range_two_mul_le_cdf_gaussianReal_sub_half
-      (r := 3 / 2) (by norm_num) (by norm_num) 4 using 1
+      (r := 3 / 2) (by norm_num) 4 using 1
     norm_num [Finset.sum_range_succ]
     ring
   have hs : 0 < √(2 * π) := by positivity

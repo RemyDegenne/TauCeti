@@ -106,7 +106,7 @@ private theorem mixture_interval {a b c y : ℝ} (ha : 0 ≤ a) (ha₁ : a ^ 2 �
   have hc₀ : 0 < c := by linarith
   have hπ : 0.398 ≤ (√(2 * π))⁻¹ := by linarith [Real.inv_sqrt_two_mul_pi_gt_d8]
   have hp : 1 / 2 + 0.398 * a * (1 - a ^ 2 / 6) ≤ cdf (gaussianReal 0 1) y := by
-    have h := mul_sum_range_two_mul_le_cdf_gaussianReal_sub_half ha ha₁ 1
+    have h := mul_sum_range_two_mul_le_cdf_gaussianReal_sub_half ha 1
     norm_num [Finset.sum_range_succ, div_eq_mul_inv] at h hπ
     linarith only [h, monotone_cdf (gaussianReal 0 1) hay,
       mul_le_mul_of_nonneg_right hπ (mul_nonneg ha (by linarith : 0 ≤ 1 - a ^ 2 / 6))]

@@ -116,7 +116,7 @@ over `Set.Iic x` is then the limit of those interval integrals, using
   `Φ(z) (1 − Φ(z)) ≤ e^{−z²/2}/4`, with equality at `z = 0`.
 * `TauCeti.Probability.mul_sum_range_two_mul_le_cdf_gaussianReal_sub_half` and
   `TauCeti.Probability.cdf_gaussianReal_sub_half_le_mul_sum_range_two_mul_add_one` — for
-  `0 ≤ r` with `r² ≤ 6`, the partial sums of the alternating series
+  `0 ≤ r`, the partial sums of the alternating series
   `Φ(r) − 1/2 = (r / √(2π)) ∑ₙ (-1)ⁿ (r²/2)ⁿ / (n! (2n + 1))` with an even or odd number of terms
   bound `Φ(r) − 1/2` from below or above.
 * `TauCeti.Probability.sub_mul_gaussianPDFReal_le_cdf_gaussianReal_sub` and
@@ -841,16 +841,14 @@ theorem cdf_gaussianReal_mul_one_sub_cdf_le_exp_div_four (z : ℝ) :
   rw [neg_div]
   linarith
 
-/-- For `0 ≤ r` with `r² ≤ 6`, partial sums with an even number of terms of the alternating series
+/-- For `0 ≤ r`, partial sums with an even number of terms of the alternating series
 `Φ(r) − 1/2 = (r / √(2π)) ∑ₙ (-1)ⁿ (r²/2)ⁿ / (n! (2n + 1))` are lower bounds. This is
 `TauCeti.Real.mul_sum_range_two_mul_le_erf` at `r/√2`. -/
-theorem mul_sum_range_two_mul_le_cdf_gaussianReal_sub_half {r : ℝ} (hr : 0 ≤ r)
-    (hr6 : r ^ 2 ≤ 6) (k : ℕ) :
+theorem mul_sum_range_two_mul_le_cdf_gaussianReal_sub_half {r : ℝ} (hr : 0 ≤ r) (k : ℕ) :
     r / √(2 * π) * ∑ i ∈ Finset.range (2 * k),
         (-1) ^ i * (r ^ 2 / 2) ^ i / (i.factorial * (2 * i + 1)) ≤
       cdf (gaussianReal 0 1) r - 1 / 2 := by
-  have h := TauCeti.Real.mul_sum_range_two_mul_le_erf (x := r / √2) (by positivity)
-    (by rw [Real.div_sqrt_sq zero_le_two]; linarith) k
+  have h := TauCeti.Real.mul_sum_range_two_mul_le_erf (x := r / √2) (by positivity) k
   have hc : r / √(2 * π) = 2 * (r / √2) / √π / 2 := by
     rw [Real.sqrt_mul zero_le_two]
     field_simp
@@ -858,16 +856,14 @@ theorem mul_sum_range_two_mul_le_cdf_gaussianReal_sub_half {r : ℝ} (hr : 0 ≤
   rw [cdf_gaussianReal_zero_one, hc]
   linarith
 
-/-- For `0 ≤ r` with `r² ≤ 6`, partial sums with an odd number of terms of the alternating series
+/-- For `0 ≤ r`, partial sums with an odd number of terms of the alternating series
 `Φ(r) − 1/2 = (r / √(2π)) ∑ₙ (-1)ⁿ (r²/2)ⁿ / (n! (2n + 1))` are upper bounds. This is
 `TauCeti.Real.erf_le_mul_sum_range_two_mul_add_one` at `r/√2`. -/
-theorem cdf_gaussianReal_sub_half_le_mul_sum_range_two_mul_add_one {r : ℝ} (hr : 0 ≤ r)
-    (hr6 : r ^ 2 ≤ 6) (k : ℕ) :
+theorem cdf_gaussianReal_sub_half_le_mul_sum_range_two_mul_add_one {r : ℝ} (hr : 0 ≤ r) (k : ℕ) :
     cdf (gaussianReal 0 1) r - 1 / 2 ≤
       r / √(2 * π) * ∑ i ∈ Finset.range (2 * k + 1),
         (-1) ^ i * (r ^ 2 / 2) ^ i / (i.factorial * (2 * i + 1)) := by
-  have h := TauCeti.Real.erf_le_mul_sum_range_two_mul_add_one (x := r / √2) (by positivity)
-    (by rw [Real.div_sqrt_sq zero_le_two]; linarith) k
+  have h := TauCeti.Real.erf_le_mul_sum_range_two_mul_add_one (x := r / √2) (by positivity) k
   have hc : r / √(2 * π) = 2 * (r / √2) / √π / 2 := by
     rw [Real.sqrt_mul zero_le_two]
     field_simp

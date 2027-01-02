@@ -38,15 +38,15 @@ namespace TauCeti.Examples.GaussianIntervalShift
 
 /-- Two-sided bounds on `Φ(r) − 1/2` from the first ten and eleven terms of the error function
 series. -/
-private theorem cdf_bounds {r : ℝ} (hr : 0 ≤ r) (hr6 : r ^ 2 ≤ 6) :
+private theorem cdf_bounds {r : ℝ} (hr : 0 ≤ r) :
     r / √(2 * π) * ∑ i ∈ range (2 * 5),
         (-1) ^ i * (r ^ 2 / 2) ^ i / (i.factorial * (2 * i + 1)) ≤
       cdf (gaussianReal 0 1) r - 1 / 2 ∧
     cdf (gaussianReal 0 1) r - 1 / 2 ≤
       r / √(2 * π) * ∑ i ∈ range (2 * 5 + 1),
         (-1) ^ i * (r ^ 2 / 2) ^ i / (i.factorial * (2 * i + 1)) :=
-  ⟨mul_sum_range_two_mul_le_cdf_gaussianReal_sub_half hr hr6 5,
-    cdf_gaussianReal_sub_half_le_mul_sum_range_two_mul_add_one hr hr6 5⟩
+  ⟨mul_sum_range_two_mul_le_cdf_gaussianReal_sub_half hr 5,
+    cdf_gaussianReal_sub_half_le_mul_sum_range_two_mul_add_one hr 5⟩
 
 /-- `φ(0) + φ(1) = 0.640913`: the Gaussian perimeter of `(0, 1)`. -/
 theorem abs_gaussianPDFReal_zero_add_gaussianPDFReal_one_sub_lt :
@@ -61,7 +61,7 @@ theorem abs_gaussianPDFReal_zero_add_gaussianPDFReal_one_sub_lt :
 
 /-- `γ¹((0, 1)) = Φ(1) − Φ(0) = 0.341345`. -/
 example : |(cdf (gaussianReal 0 1) 1 - cdf (gaussianReal 0 1) 0) - 0.341345| < 5e-7 := by
-  obtain ⟨hlo, hhi⟩ := cdf_bounds (r := 1) (by norm_num) (by norm_num)
+  obtain ⟨hlo, hhi⟩ := cdf_bounds (r := 1) (by norm_num)
   have h1 := inv_sqrt_two_mul_pi_gt_d8
   have h2 := inv_sqrt_two_mul_pi_lt_d8
   rw [cdf_gaussianReal_self 0 one_ne_zero, abs_sub_lt_iff]
@@ -72,7 +72,7 @@ example : |(cdf (gaussianReal 0 1) 1 - cdf (gaussianReal 0 1) 0) - 0.341345| < 5
 
 /-- `γ¹((0.408796, ∞)) = 1 − Φ(0.408796) = 0.341345`, up to `10⁻⁶`. -/
 example : |(1 - cdf (gaussianReal 0 1) 0.408796) - 0.341345| < 1e-6 := by
-  obtain ⟨hlo, hhi⟩ := cdf_bounds (r := 0.408796) (by norm_num) (by norm_num)
+  obtain ⟨hlo, hhi⟩ := cdf_bounds (r := 0.408796) (by norm_num)
   have h1 := inv_sqrt_two_mul_pi_gt_d8
   have h2 := inv_sqrt_two_mul_pi_lt_d8
   rw [abs_sub_lt_iff]
@@ -99,8 +99,8 @@ example : gaussianPDFReal 0 1 0.408796 < gaussianPDFReal 0 1 0 + gaussianPDFReal
 /-- `γ¹((−0.9, 0.063724)) = Φ(0.063724) − Φ(−0.9) = 0.341345`, up to `10⁻⁶`. -/
 example :
     |(cdf (gaussianReal 0 1) 0.063724 - cdf (gaussianReal 0 1) (-0.9)) - 0.341345| < 1e-6 := by
-  obtain ⟨hlo, hhi⟩ := cdf_bounds (r := 0.063724) (by norm_num) (by norm_num)
-  obtain ⟨hlo', hhi'⟩ := cdf_bounds (r := 0.9) (by norm_num) (by norm_num)
+  obtain ⟨hlo, hhi⟩ := cdf_bounds (r := 0.063724) (by norm_num)
+  obtain ⟨hlo', hhi'⟩ := cdf_bounds (r := 0.9) (by norm_num)
   have h1 := inv_sqrt_two_mul_pi_gt_d8
   have h2 := inv_sqrt_two_mul_pi_lt_d8
   rw [cdf_gaussianReal_zero_one_neg, abs_sub_lt_iff]
@@ -112,8 +112,8 @@ example :
 /-- `γ¹((−0.5, 0.385003)) = Φ(0.385003) − Φ(−0.5) = 0.341345`, up to `10⁻⁶`. -/
 example :
     |(cdf (gaussianReal 0 1) 0.385003 - cdf (gaussianReal 0 1) (-0.5)) - 0.341345| < 1e-6 := by
-  obtain ⟨hlo, hhi⟩ := cdf_bounds (r := 0.385003) (by norm_num) (by norm_num)
-  obtain ⟨hlo', hhi'⟩ := cdf_bounds (r := 0.5) (by norm_num) (by norm_num)
+  obtain ⟨hlo, hhi⟩ := cdf_bounds (r := 0.385003) (by norm_num)
+  obtain ⟨hlo', hhi'⟩ := cdf_bounds (r := 0.5) (by norm_num)
   have h1 := inv_sqrt_two_mul_pi_gt_d8
   have h2 := inv_sqrt_two_mul_pi_lt_d8
   rw [cdf_gaussianReal_zero_one_neg, abs_sub_lt_iff]

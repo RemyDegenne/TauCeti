@@ -8,7 +8,8 @@ module
 public import TauCeti.Analysis.SpecialFunctions.Erf.Complex
 public import TauCeti.Analysis.SpecialFunctions.Gamma.Basic
 import TauCeti.Analysis.SpecialFunctions.Erf.IncompleteGamma
-import Mathlib.Analysis.SpecificLimits.Normed
+import TauCeti.Analysis.SpecialFunctions.Exp.Taylor
+import Mathlib.Analysis.SpecialFunctions.Integrals.Basic
 
 /-!
 # Power series of the error function and the half-Gamma series
@@ -38,9 +39,8 @@ Laplace-type integrals without losing integrability near the origin.
 * `TauCeti.Real.hasSum_erf`, `TauCeti.Real.erf_eq_tsum`: the alternating Maclaurin series
   `erf x = (2 / √π) ∑_{n ≥ 0} (-1)^n x^{2n + 1} / (n! (2n + 1))` (DLMF 7.6.1).
 * `TauCeti.Real.mul_sum_range_two_mul_le_erf`, `TauCeti.Real.erf_le_mul_sum_range_two_mul_add_one`:
-  for `0 ≤ x` with `x² ≤ 3`, where the terms of the series decrease
-  (`TauCeti.Real.antitone_pow_div_factorial_mul_two_mul_add_one`), its partial sums with an even or
-  odd number of terms bound `erf x` from below or above.
+  for `0 ≤ x`, its partial sums with an even or odd number of terms bound `erf x` from below or
+  above.
 * `TauCeti.Real.hasSum_pow_two_mul_add_one_div_Gamma_add_three_halves`,
   `TauCeti.Real.hasSum_exp_sq_mul_erf`, `TauCeti.Real.erf_eq_mul_exp_neg_sq_mul_tsum`: the
   positive-term series `exp(x²) erf x = ∑_{n ≥ 0} x^{2n + 1} / Γ(n + 3 / 2)` and its
@@ -75,6 +75,16 @@ The complex series proofs are adapted from `DLMF/ErrorFunctions/Series.lean`
 
 * *NIST Digital Library of Mathematical Functions*, [§7.6](https://dlmf.nist.gov/7.6) and
   [§7.11](https://dlmf.nist.gov/7.11).
+
+## Provenance
+
+The bounds of `erf` by its partial sums are adapted from LMLExplore
+(https://github.com/LeanMachineLearning/LMLExplore), commit
+`cfea14054091173f5a8178327b47a4b3918f5b0e`, Apache 2.0, Copyright (c) 2026 LMLExplore contributors:
+file `LMLExplore/Analysis/SpecialFunctions/Gaussian/GaussianIntegral.lean`, declarations
+`Real.integral_sum_range_neg_mul_sq_pow_div` and
+`Real.neg_one_pow_mul_integral_exp_neg_mul_sq_sub_sum_range_nonneg`. There the integral is that of
+`exp (-a t²)` and the two bounds are one inequality.
 -/
 
 public section
@@ -178,59 +188,48 @@ theorem erf_eq_tsum (x : ℝ) :
     erf x = 2 / √π * ∑' n : ℕ, (-1) ^ n * x ^ (2 * n + 1) / (n ! * (2 * n + 1)) := by
   rw [← (hasSum_erf x).tsum_eq, tsum_mul_left]
 
-/-- For `0 ≤ y ≤ 3` the magnitudes `yⁿ / (n! (2n + 1))` of the terms of the erf series in
-`y = x²` decrease. -/
-theorem antitone_pow_div_factorial_mul_two_mul_add_one {y : ℝ} (hy0 : 0 ≤ y) (hy : y ≤ 3) :
-    Antitone fun n : ℕ => y ^ n / (n ! * (2 * n + 1)) := by
-  refine antitone_nat_of_succ_le fun n => ?_
-  rw [div_le_div_iff₀ (by positivity) (by positivity), Nat.factorial_succ]
+/-- The integral over `[0, x]` of a partial sum of the exponential series of `exp (-t²)`. -/
+private theorem integral_sum_range_neg_sq_pow_div (x : ℝ) (n : ℕ) :
+    ∫ t in (0 : ℝ)..x, ∑ i ∈ Finset.range n, (-t ^ 2) ^ i / i ! =
+      x * ∑ i ∈ Finset.range n, (-1) ^ i * (x ^ 2) ^ i / (i ! * (2 * i + 1)) := by
+  rw [intervalIntegral.integral_finsetSum fun i _ =>
+    Continuous.intervalIntegrable (by fun_prop) _ _, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  have h (t : ℝ) : (-t ^ 2) ^ i / i ! = (-1) ^ i / i ! * t ^ (2 * i) := by
+    rw [neg_pow, ← pow_mul]
+    ring
+  simp_rw [h]
+  rw [intervalIntegral.integral_const_mul, integral_pow, ← pow_mul]
   push_cast
-  have h : y * (2 * n + 1) ≤ (n + 1) * (2 * (n + 1) + 1) := by
-    have hn0 : (n : ℝ) ≤ n * n := by exact_mod_cast Nat.le_mul_self n
-    nlinarith [mul_le_mul_of_nonneg_right hy (by positivity : (0 : ℝ) ≤ 2 * n + 1)]
-  calc y ^ (n + 1) * (n ! * (2 * n + 1)) = y ^ n * n ! * (y * (2 * n + 1)) := by ring
-    _ ≤ y ^ n * n ! * ((n + 1) * (2 * (n + 1) + 1)) := by gcongr
-    _ = y ^ n * ((n + 1) * n ! * (2 * (n + 1) + 1)) := by ring
-
-/-- For `0 < x`, dividing the Maclaurin series of `erf x` by `2x / √π` leaves an alternating
-series in `x²` with sum `erf x / (2x / √π)`. -/
-private theorem hasSum_erf_div {x : ℝ} (hx : 0 < x) :
-    HasSum (fun n : ℕ => (-1) ^ n * (x ^ 2) ^ n / (n ! * (2 * n + 1)))
-      (erf x / (2 * x / √π)) := by
-  have hc : 2 * x / √π ≠ 0 := by positivity
-  refine (hasSum_mul_left_iff hc).1 ?_
-  rw [mul_div_cancel₀ _ hc]
-  convert hasSum_erf x using 2 with n
-  rw [← pow_mul, pow_succ]
+  field_simp
   ring
 
-/-- For `0 ≤ x` with `x² ≤ 3`, partial sums of the Maclaurin series of `erf` (DLMF 7.6.1) with an
-even number of terms are lower bounds:
-`(2x / √π) ∑_{i < 2k} (-1)^i (x²)^i / (i! (2i + 1)) ≤ erf x`. -/
-theorem mul_sum_range_two_mul_le_erf {x : ℝ} (hx : 0 ≤ x) (hx3 : x ^ 2 ≤ 3) (k : ℕ) :
+/-- For `0 ≤ x`, partial sums of the Maclaurin series of `erf` (DLMF 7.6.1) with an even number of
+terms are lower bounds: `(2x / √π) ∑_{i < 2k} (-1)^i (x²)^i / (i! (2i + 1)) ≤ erf x`. -/
+theorem mul_sum_range_two_mul_le_erf {x : ℝ} (hx : 0 ≤ x) (k : ℕ) :
     2 * x / √π * ∑ i ∈ Finset.range (2 * k), (-1) ^ i * (x ^ 2) ^ i / (i ! * (2 * i + 1)) ≤
       erf x := by
-  rcases hx.eq_or_lt with rfl | hx
-  · simp
-  have h := (hasSum_erf_div hx).tendsto_sum_nat
-  simp_rw [mul_div_assoc] at h ⊢
-  have h' := (antitone_pow_div_factorial_mul_two_mul_add_one (by positivity) hx3)
-    |>.alternating_series_le_tendsto h k
-  rwa [← le_div_iff₀' (by positivity)]
+  rw [erf_def, mul_div_right_comm, mul_assoc, ← integral_sum_range_neg_sq_pow_div]
+  gcongr
+  exact intervalIntegral.integral_mono_on hx (Continuous.intervalIntegrable (by fun_prop) _ _)
+    (Continuous.intervalIntegrable (by fun_prop) _ _) fun t _ =>
+      Real.sum_le_exp_of_even (even_two_mul k) _
 
-/-- For `0 ≤ x` with `x² ≤ 3`, partial sums of the Maclaurin series of `erf` (DLMF 7.6.1) with an
-odd number of terms are upper bounds:
-`erf x ≤ (2x / √π) ∑_{i < 2k + 1} (-1)^i (x²)^i / (i! (2i + 1))`. -/
-theorem erf_le_mul_sum_range_two_mul_add_one {x : ℝ} (hx : 0 ≤ x) (hx3 : x ^ 2 ≤ 3) (k : ℕ) :
+/-- For `0 ≤ x`, partial sums of the Maclaurin series of `erf` (DLMF 7.6.1) with an odd number of
+terms are upper bounds: `erf x ≤ (2x / √π) ∑_{i < 2k + 1} (-1)^i (x²)^i / (i! (2i + 1))`. -/
+theorem erf_le_mul_sum_range_two_mul_add_one {x : ℝ} (hx : 0 ≤ x) (k : ℕ) :
     erf x ≤ 2 * x / √π *
       ∑ i ∈ Finset.range (2 * k + 1), (-1) ^ i * (x ^ 2) ^ i / (i ! * (2 * i + 1)) := by
-  rcases hx.eq_or_lt with rfl | hx
-  · simp
-  have h := (hasSum_erf_div hx).tendsto_sum_nat
-  simp_rw [mul_div_assoc] at h ⊢
-  have h' := (antitone_pow_div_factorial_mul_two_mul_add_one (by positivity) hx3)
-    |>.tendsto_le_alternating_series h k
-  rwa [← div_le_iff₀' (by positivity)]
+  rw [erf_def, mul_div_right_comm, mul_assoc, ← integral_sum_range_neg_sq_pow_div]
+  gcongr
+  refine intervalIntegral.integral_mono_on hx (Continuous.intervalIntegrable (by fun_prop) _ _)
+    (Continuous.intervalIntegrable (by fun_prop) _ _) fun t _ => ?_
+  -- The error of the first `2k` terms is at most the next term, which is nonnegative.
+  have h := (abs_le.1 (Real.abs_exp_sub_sum_range_le_of_nonpos (-t ^ 2) (2 * k)
+    (neg_nonpos.2 (sq_nonneg t)))).2
+  rw [(even_two_mul k).pow_abs] at h
+  rw [Finset.sum_range_succ]
+  linarith
 
 /-! ### Positive-term series for `exp(x²) erf(x)` (DLMF 7.6.2) -/
 
