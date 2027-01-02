@@ -8,6 +8,7 @@ module
 public import Mathlib.Analysis.Normed.Group.Defs
 public import Mathlib.MeasureTheory.Constructions.BorelSpace.Real
 public import TauCeti.Topology.Order.LeftRight
+public import TauCeti.Topology.Order.TimeSet
 import Mathlib.Topology.Order.WithTop
 
 /-!
@@ -39,6 +40,15 @@ right-continuous before `τ`.
 * `MeasureTheory.measurable_iSup_lt` and `MeasureTheory.aemeasurable_iSup_lt`: measurability and
   almost everywhere measurability of the supremum of an `ℝ≥0∞`-valued right-continuous process
   strictly before a random time.
+* `MeasureTheory.measurable_iSup_denseSet_lt`: measurability of the supremum strictly before a
+  random time over the times of `TauCeti.denseSet ι`, without any condition on the paths.
+
+## Provenance
+
+The statement of `MeasureTheory.measurable_iSup_denseSet_lt` is adapted from brownian-motion
+(https://github.com/RemyDegenne/brownian-motion), commit
+`3d15729500be9c7306cd6afa050b24e05d0d98f5`, Apache 2.0, Copyright (c) 2026 Rémy Degenne: file
+`BrownianMotion/Auxiliary/DenseCountable.lean` by Rémy Degenne.
 -/
 
 public section
@@ -114,6 +124,22 @@ theorem aemeasurable_iSup_lt {Y : ι → Ω → ℝ≥0∞} {τ : Ω → WithTop
   obtain ⟨S, hSc, hS⟩ := exists_countable_iSup_lt_eq_biSup_indicator (ι := ι) (Ω := Ω)
   exact (AEMeasurable.biSup S hSc fun t _ ↦ (hY t).indicator₀ (hτ t)).congr
     (hcont.mono fun ω hω ↦ (hS Y τ ω hω).symm)
+
+/-- Let `τ` be a random time such that every event `{t < τ}` with `t ∈ TauCeti.denseSet ι` is
+measurable. The supremum of an `ℝ≥0∞`-valued process over the times `t < τ ω` of
+`TauCeti.denseSet ι` is measurable if the values at these times are. No condition on the paths is
+needed. -/
+theorem measurable_iSup_denseSet_lt {Y : ι → Ω → ℝ≥0∞} {τ : Ω → WithTop ι}
+    (hY : ∀ t ∈ TauCeti.denseSet ι, Measurable (Y t))
+    (hτ : ∀ t ∈ TauCeti.denseSet ι, MeasurableSet {ω | (t : WithTop ι) < τ ω}) :
+    Measurable fun ω ↦
+      ⨆ (t : ι) (_ : t ∈ TauCeti.denseSet ι) (_ : (t : WithTop ι) < τ ω), Y t ω := by
+  have h ω : ⨆ (t : ι) (_ : t ∈ TauCeti.denseSet ι) (_ : (t : WithTop ι) < τ ω), Y t ω =
+      ⨆ t ∈ TauCeti.denseSet ι, {ω | (t : WithTop ι) < τ ω}.indicator (Y t) ω := by
+    refine iSup_congr fun t ↦ iSup_congr fun _ ↦ ?_
+    by_cases ht : (t : WithTop ι) < τ ω <;> simp [ht]
+  simp_rw [h]
+  exact .biSup _ (TauCeti.countable_denseSet ι) fun t ht ↦ (hY t ht).indicator (hτ t ht)
 
 /-- For a real-valued process whose paths are almost surely right-continuous before `T`, the
 running supremum `⨆ t ≤ T, ENNReal.ofReal (X t ω)` agrees almost everywhere with the supremum over

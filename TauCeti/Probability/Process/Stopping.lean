@@ -8,6 +8,7 @@ module
 public import Mathlib.MeasureTheory.Function.ConvergenceInMeasure
 public import Mathlib.Probability.Process.Stopping
 public import Mathlib.Probability.Process.Indistinguishable
+public import TauCeti.Data.Finset.Ceil
 public import TauCeti.Topology.Order.Cadlag
 public import TauCeti.Topology.Order.WithTop
 import Mathlib.MeasureTheory.Integral.DominatedConvergence
@@ -24,8 +25,8 @@ arguments and localizing sequences when augmenting a filtration. Finite and coun
 preserve the stopping-time property (`MeasureTheory.IsStoppingTime.iSup`, for any filtration). The
 first time of a finite set at which one of finitely many events, each known at its time, occurs is a
 stopping time (`Finset.isStoppingTime_min_filter`). The stopping-time property is also preserved by
-rounding up to the least point of a finite set of times
-(`MeasureTheory.IsStoppingTime.finset_min_filter_le`) and by gluing two stopping times along an
+rounding up to a finite set of times
+(`MeasureTheory.IsStoppingTime.ceil`) and by gluing two stopping times along an
 event measurable in both stopping σ-algebras (`MeasureTheory.IsStoppingTime.piecewise`); in
 particular, restricting a stopping time to an event known at that time by setting it to `⊤` outside
 (`piecewise_top`) yields a stopping time. When the filtration is trivial at a time `i`, a stopping
@@ -119,6 +120,10 @@ The statements of `MeasureTheory.IsStoppingTime.iSup` and
 file `BrownianMotion/Auxiliary/StoppedProcess.lean` by Rémy Degenne and Etienne Marion. No code was
 copied from there; the proofs are written from the mathematics.
 
+The statement of `MeasureTheory.IsStoppingTime.ceil` is adapted from the same repository and commit,
+file `BrownianMotion/Auxiliary/DenseCountable.lean`, Copyright (c) 2026 Rémy Degenne, by Rémy
+Degenne.
+
 The proofs of the two conditional-expectation identities are those of Rémy Degenne in Mathlib's
 `Mathlib.Probability.Martingale.OptionalSampling`, where the random variable is the value at `τ` of
 a martingale indexed by a locally finite order.
@@ -180,10 +185,11 @@ protected theorem iSup {ι Ω κ : Type*} [ConditionallyCompleteLinearOrderBot �
 /-- Rounding a stopping time up to a finite set `D` of times gives a stopping time: the least point
 of `D` at or above `τ`, equal to `⊤` if there is none, is a stopping time for any filtration on a
 linear order. -/
-theorem finset_min_filter_le {ι Ω : Type*} [LinearOrder ι] {mΩ : MeasurableSpace Ω}
+protected theorem ceil {ι Ω : Type*} [LinearOrder ι] {mΩ : MeasurableSpace Ω}
     {ℱ : Filtration ι mΩ} {τ : Ω → WithTop ι} (hτ : IsStoppingTime ℱ τ) (D : Finset ι) :
-    IsStoppingTime ℱ (fun ω ↦ ({x ∈ D | τ ω ≤ x} : Finset ι).min) := by
+    IsStoppingTime ℱ (D.ceil ∘ τ) := by
   classical
+  simp only [Function.comp_def, Finset.ceil_def]
   exact D.isStoppingTime_min_filter (S := fun x ↦ {ω | τ ω ≤ x}) fun x _ ↦ hτ x
 
 /-- The event `{τ < ⊤}` that a stopping time is finite is known at that stopping time, as soon as

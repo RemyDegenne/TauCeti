@@ -43,6 +43,7 @@ preconnected space from second-countable pieces.
 * `TopologicalSpace.IsTopologicalBasis.mk_le_two_power` and
   `TauCeti.mk_le_continuum_of_secondCountableTopology`: a `T₀` space with basis `b` has at most
   `2 ^ #b` points, and a second-countable `T₀` space has at most `𝔠` points.
+* `TauCeti.denseCountable`: a countable dense subset of a separable space, chosen once and for all.
 * `Pairwise.lift_mk_le_of_isOpen_disjoint_of_denseRange`: a pairwise disjoint family of nonempty
   open sets has cardinality at most that of any dense-range index type.
 * `TauCeti.countable_setOf_eventually_nhdsNE_of_antisymm`: in a second-countable space, an
@@ -58,6 +59,14 @@ preconnected space from second-countable pieces.
 * John M. Lee, *Introduction to Smooth Manifolds*, second edition, Graduate Texts in
   Mathematics 218, Springer, 2013, Proposition 4.40, for the open-cover criterion; its chain
   argument is `IsPreconnected.countable_setOf_inter_nonempty_of_isOpen_cover`.
+
+## Provenance
+
+`TauCeti.denseCountable` is adapted from brownian-motion
+(https://github.com/RemyDegenne/brownian-motion), commit
+`3d15729500be9c7306cd6afa050b24e05d0d98f5`, Apache 2.0, Copyright (c) 2026 Rémy Degenne: file
+`BrownianMotion/Auxiliary/DenseCountable.lean` by Rémy Degenne, declarations `denseCountable`,
+`dense_denseCountable` and `countable_denseCountable`.
 -/
 
 public section
@@ -257,3 +266,21 @@ theorem WellFounded.countable_range_min_of_isOpen_cover {X ι : Type*} [Topologi
   refine (hunion univ fun i _ ↦ hcount i).mono ?_
   rintro _ ⟨x, rfl⟩
   exact mem_image_of_mem q (mem_iUnion.mpr ⟨⟨q x, mem_univ _⟩, hq x⟩)
+
+/-! ### A chosen countable dense set -/
+
+namespace TauCeti
+
+/-- A countable dense subset of a separable space `T`, chosen once and for all. -/
+noncomputable def denseCountable (T : Type*) [TopologicalSpace T] [SeparableSpace T] : Set T :=
+  (exists_countable_dense T).choose
+
+lemma countable_denseCountable (T : Type*) [TopologicalSpace T] [SeparableSpace T] :
+    (denseCountable T).Countable :=
+  (exists_countable_dense T).choose_spec.1
+
+lemma dense_denseCountable (T : Type*) [TopologicalSpace T] [SeparableSpace T] :
+    Dense (denseCountable T) :=
+  (exists_countable_dense T).choose_spec.2
+
+end TauCeti

@@ -103,11 +103,16 @@ decreases to `t`, and to `Iio t` as `u` increases to `t`.
   the points of `S` isolated on the right in `S`.
 * `Dense.monotone_of_isRightContinuous`: a right-continuous function which is monotone on a dense
   set containing the points isolated on the right is monotone.
+* `Dense.eq_of_isRightContinuous`: right-continuous functions into a Hausdorff space are equal if
+  they agree on a dense set containing the points isolated on the right.
 * `Dense.monotoneOn_Icc_of_continuousWithinAt_Ioi`: the version on an interval `[a, b]`, where the
   dense set is only used in `[a, b]` and has to be completed by `b`.
 * `TopologicalSpace.exists_countable_dense_forall_nhdsGT_eq_bot_mem`: every second countable linear
   order with the order topology has a countable dense set containing the points isolated on the
   right.
+* `Dense.biSup_inter_eq_of_continuousWithinAt_Ioi`: the supremum over an open set `U` of a function
+  right-continuous on `U` is its supremum over `D ∩ U`, if the dense set `D` contains the points of
+  `U` isolated on the right.
 * `TopologicalSpace.exists_countable_forall_isOpen_biSup_inter_eq`: in a second countable linear
   order, one countable set `S` is such that the supremum over any open set `U` of any function
   into a complete linear order that is right-continuous on `U` equals its supremum over `S ∩ U`.
@@ -539,6 +544,24 @@ theorem Dense.monotone_of_isRightContinuous {ι β : Type*} [LinearOrder ι] [To
   monotoneOn_univ.1 <| hD.monotoneOn_of_continuousWithinAt_inter_Ioi ordConnected_univ
     (by simpa using hiso) (fun t _ ↦ (hf t).mono inter_subset_right) (hm.mono inter_subset_left)
 
+/-- Two right-continuous functions into a Hausdorff space are equal if they agree on a dense set
+`D` containing the points isolated on the right. The condition on `D` cannot be dropped:
+right-continuity gives no information at a point isolated on the right, such as a greatest
+element. -/
+theorem Dense.eq_of_isRightContinuous {ι α : Type*} [LinearOrder ι] [TopologicalSpace ι]
+    [ClosedIicTopology ι] [TopologicalSpace α] [T2Space α] {D : Set ι} (hD : Dense D)
+    (hiso : ∀ t, 𝓝[>] t = ⊥ → t ∈ D) {f g : ι → α} (h : EqOn f g D)
+    (hf : IsRightContinuous f) (hg : IsRightContinuous g) : f = g := by
+  funext t
+  obtain ht | _ := Filter.eq_or_neBot (𝓝[>] t)
+  · exact h (hiso t ht)
+  -- both `f t` and `g t` are limits of the common values along the points of `D` to the right
+  have : (𝓝[>] t ⊓ Filter.principal D).NeBot :=
+    Filter.frequently_mem_iff_neBot.1 (hD.frequently_mem_nhdsWithin isOpen_Ioi)
+  exact tendsto_nhds_unique_of_eventuallyEq ((hf t).mono_left inf_le_left)
+    ((hg t).mono_left inf_le_left)
+    (Filter.eventually_inf_principal.2 (.of_forall fun _ hx ↦ h hx))
+
 /-- Let `D` be a dense set containing the points of `[a, b)` isolated on the right. A function into
 a preorder with closed rays which is right-continuous at every point of `[a, b)` is monotone on
 `[a, b]` if it is monotone on `D ∩ [a, b]` completed by `b`. The endpoint `b` has to be added
@@ -569,6 +592,23 @@ theorem TopologicalSpace.exists_countable_dense_forall_nhdsGT_eq_bot_mem (ι : T
     (dense_univ (X := ι)).exists_countable_dense_subset_of_nhdsGT_eq_bot fun t _ ↦ mem_univ t
   ⟨D, hDc, hD, hDi⟩
 
+/-- Let `U` be an open set and `D` a dense set containing the points of `U` isolated on the right.
+The supremum over `U` of a function into a complete lattice with closed lower rays, right-continuous
+at every point of `U`, is its supremum over `D ∩ U`. -/
+theorem Dense.biSup_inter_eq_of_continuousWithinAt_Ioi {ι α : Type*} [LinearOrder ι]
+    [TopologicalSpace ι] [ClosedIicTopology ι] [CompleteLattice α] [TopologicalSpace α]
+    [ClosedIicTopology α] {D U : Set ι} (hD : Dense D) (hU : IsOpen U)
+    (hiso : ∀ t ∈ U, 𝓝[>] t = ⊥ → t ∈ D) {g : ι → α}
+    (hg : ∀ t ∈ U, ContinuousWithinAt g (Ioi t) t) :
+    ⨆ s ∈ D ∩ U, g s = ⨆ t ∈ U, g t := by
+  refine le_antisymm (biSup_mono fun _ hs ↦ hs.2) (iSup₂_le fun t ht ↦ ?_)
+  obtain h | _ := Filter.eq_or_neBot (𝓝[>] t)
+  · exact le_biSup g ⟨hiso t ht h, ht⟩
+  -- `g t` is the limit of `g` along the points of `D ∩ U` to the right of `t`
+  refine isClosed_Iic.mem_of_frequently_of_tendsto ?_ (hg t ht)
+  exact ((hD.frequently_mem_nhdsWithin isOpen_Ioi).and_eventually
+    (mem_nhdsWithin_of_mem_nhds (hU.mem_nhds ht))).mono fun _ hs ↦ le_biSup g hs
+
 /-- In a second countable linear order with the order topology, there is a countable set `S` such
 that for every open set `U` and every function `g` into a complete linear order with closed lower
 rays that is right-continuous at every point of `U`, the supremum of `g` over `U` equals its
@@ -579,12 +619,8 @@ theorem TopologicalSpace.exists_countable_forall_isOpen_biSup_inter_eq {ι α : 
     ∃ S : Set ι, S.Countable ∧ ∀ ⦃U : Set ι⦄, IsOpen U → ∀ ⦃g : ι → α⦄,
       (∀ t ∈ U, ContinuousWithinAt g (Ioi t) t) → ⨆ s ∈ S ∩ U, g s = ⨆ t ∈ U, g t := by
   obtain ⟨S, hSc, hS, hiso⟩ := exists_countable_dense_forall_nhdsGT_eq_bot_mem ι
-  refine ⟨S, hSc, fun U hU g hg ↦ le_antisymm (biSup_mono fun _ hs ↦ hs.2) ?_⟩
-  refine iSup₂_le fun t ht ↦ le_of_forall_lt fun a ha ↦ ?_
-  -- right-continuity of `x ↦ (g x, x)` at `t` gives a point of `S` in `U` where `g` exceeds `a`
-  obtain ⟨s, hsS, -, has, hsU⟩ := hS.exists_mem_Ici_apply_mem (hiso t)
-    ((hg t ht).prodMk continuousWithinAt_id) (prod_mem_nhds (Ioi_mem_nhds ha) (hU.mem_nhds ht))
-  exact has.trans_le (le_biSup g ⟨hsS, hsU⟩)
+  exact ⟨S, hSc, fun U hU g hg ↦
+    hS.biSup_inter_eq_of_continuousWithinAt_Ioi hU (fun t _ ↦ hiso t) hg⟩
 
 end OpenTarget
 

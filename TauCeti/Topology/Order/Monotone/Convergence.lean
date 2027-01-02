@@ -6,9 +6,11 @@ Authors: The Tau Ceti contributors
 module
 
 public import Mathlib.Algebra.Order.BigOperators.Group.Finset
+public import Mathlib.Topology.Order.LeftRightLim
 public import Mathlib.Topology.Order.LiminfLimsup
 public import Mathlib.Topology.Order.MonotoneConvergence
 public import TauCeti.Topology.Order.OrderClosed
+import TauCeti.Topology.Closure
 import TauCeti.Topology.Order.LeftRight
 
 /-!
@@ -34,7 +36,9 @@ conditionally complete.
 Monotone functions `b n` that converge on a dense set `D` to a function `f` need not converge at the
 other points, even where `f` is right-continuous. If `f` is right-continuous at `t`, and `t ∈ D` in
 case `t` is isolated on the right, then `b n t` is eventually below each value above `f t`. Under
-the same conditions at `s < t`, it is eventually above each value below `f s`.
+the same conditions at `s < t`, it is eventually above each value below `f s`. At a point where `f`
+is continuous, and which belongs to `D` if it is isolated on either side, `b n t` converges to
+`f t`.
 
 ## Main results
 
@@ -50,8 +54,24 @@ the same conditions at `s < t`, it is eventually above each value below `f s`.
   converges to the least upper bound of its values.
 * `Dense.eventually_lt_of_tendsto_of_monotone`, `Dense.eventually_gt_of_tendsto_of_monotone` —
   eventual bounds at a point for monotone functions converging on a dense set.
+* `Dense.limsup_le_of_tendsto_of_monotone`, `Dense.le_liminf_of_tendsto_of_monotone` — the upper
+  limit is at most `f t` at a point of right-continuity, and the lower limit at least `f t` at a
+  point of left-continuity.
+* `Dense.tendsto_of_tendsto_of_monotone` — convergence at a point of continuity of `f`.
+* `Dense.leftLim_le_liminf_of_tendsto_of_monotone` — the left limit of `f` is at most the lower
+  limit.
 * `Dense.limsup_mem_Icc_of_tendsto_of_monotone` — the upper limit at `t` of monotone functions
   converging on a dense set to `f` lies between `f s` and `f t`, for `s < t`.
+
+## Provenance
+
+The statements of `Dense.limsup_le_of_tendsto_of_monotone`,
+`Dense.le_liminf_of_tendsto_of_monotone`, `Dense.tendsto_of_tendsto_of_monotone` and
+`Dense.leftLim_le_liminf_of_tendsto_of_monotone` are adapted, with weaker hypotheses, from
+brownian-motion
+(https://github.com/RemyDegenne/brownian-motion), commit
+`3d15729500be9c7306cd6afa050b24e05d0d98f5`, Apache 2.0, Copyright (c) 2026 Rémy Degenne: file
+`BrownianMotion/Auxiliary/DenseCountable.lean` by Rémy Degenne.
 -/
 
 public section
@@ -172,6 +192,84 @@ theorem eventually_gt_of_tendsto_of_monotone [ClosedIicTopology ι] [ClosedIciTo
   filter_upwards [hb, (hbf d hdD).eventually_const_lt hdc] with n hn hnd
   exact hnd.trans_le (hn hdt.2.le)
 
+/-- Let monotone functions converge to `f` on a dense set, which contains `t` if `t` is isolated on
+the right, and a point `d ≤ t`. If `f` is right-continuous at `t`, then the upper limit of the
+functions at `t` is at most `f t`. Without a point of `D` below `t`, the functions need not be
+bounded below at `t`, and the upper limit may then take a junk value. -/
+theorem limsup_le_of_tendsto_of_monotone [ClosedIicTopology ι] [ConditionallyCompleteLinearOrder α]
+    [TopologicalSpace α] [ClosedIicTopology α] [ClosedIciTopology α] [l.NeBot]
+    (hD : Dense D) (ht : 𝓝[>] t = ⊥ → t ∈ D) (hbelow : ∃ d ∈ D, d ≤ t)
+    (hb : ∀ᶠ n in l, Monotone (b n)) (hf : ContinuousWithinAt f (Ioi t) t)
+    (hbf : ∀ d ∈ D, Tendsto (b · d) l (𝓝 (f d))) : limsup (b · t) l ≤ f t := by
+  have hbdd : IsBoundedUnder (· ≤ ·) l (b · t) := by
+    obtain ⟨d, hdD, htd, -⟩ := hD.exists_mem_Ici_apply_mem ht hf univ_mem
+    exact (hbf d hdD).isBoundedUnder_le.mono_le (hb.mono fun n hn ↦ hn htd)
+  have hcob : IsCoboundedUnder (· ≤ ·) l (b · t) := by
+    obtain ⟨d, hdD, hdt⟩ := hbelow
+    exact ((hbf d hdD).isBoundedUnder_ge.mono_ge
+      (hb.mono fun n hn ↦ hn hdt)).isCoboundedUnder_le
+  exact (limsup_le_iff hcob hbdd).2 fun c hc ↦
+    hD.eventually_lt_of_tendsto_of_monotone ht hb hf hbf hc
+
+/-- Let monotone functions converge to `f` on a dense set, which contains `t` if `t` is isolated on
+the left, and a point `d ≥ t`. If `f` is left-continuous at `t`, then the lower limit of the
+functions at `t` is at least `f t`. -/
+theorem le_liminf_of_tendsto_of_monotone [ClosedIciTopology ι] [ConditionallyCompleteLinearOrder α]
+    [TopologicalSpace α] [ClosedIicTopology α] [ClosedIciTopology α] [l.NeBot]
+    (hD : Dense D) (ht : 𝓝[<] t = ⊥ → t ∈ D) (habove : ∃ d ∈ D, t ≤ d)
+    (hb : ∀ᶠ n in l, Monotone (b n)) (hf : ContinuousWithinAt f (Iio t) t)
+    (hbf : ∀ d ∈ D, Tendsto (b · d) l (𝓝 (f d))) : f t ≤ liminf (b · t) l :=
+  limsup_le_of_tendsto_of_monotone (ι := ιᵒᵈ) (α := αᵒᵈ) (b := fun n x ↦ b n x.ofDual)
+    (f := fun x ↦ f x.ofDual) hD ht habove (hb.mono fun _ h ↦ h.dual) hf hbf
+
+/-- Let monotone functions converge to `f` on a dense set, which contains `t` if `t` is isolated on
+the right or on the left. Then the functions converge to `f t` at `t` if `f` is continuous at
+`t`. -/
+theorem tendsto_of_tendsto_of_monotone [ClosedIicTopology ι] [ClosedIciTopology ι] [LinearOrder α]
+    [TopologicalSpace α] [OrderTopology α] (hD : Dense D) (hright : 𝓝[>] t = ⊥ → t ∈ D)
+    (hleft : 𝓝[<] t = ⊥ → t ∈ D) (hb : ∀ᶠ n in l, Monotone (b n)) (hf : ContinuousAt f t)
+    (hbf : ∀ d ∈ D, Tendsto (b · d) l (𝓝 (f d))) : Tendsto (b · t) l (𝓝 (f t)) :=
+  -- the lower bound is the upper bound for the reversed orders
+  tendsto_order.2 ⟨fun _ hc ↦ eventually_lt_of_tendsto_of_monotone (ι := ιᵒᵈ) (α := αᵒᵈ)
+      (b := fun n x ↦ b n x.ofDual) (f := fun x ↦ f x.ofDual) hD hleft
+      (hb.mono fun _ h ↦ h.dual) hf.continuousWithinAt hbf hc,
+    fun _ hc ↦
+      hD.eventually_lt_of_tendsto_of_monotone hright hb hf.continuousWithinAt hbf hc⟩
+
+/-- Let monotone functions converge to `f` on a dense set, which contains `t` if `t` is isolated on
+the left, and a point `d ≥ t`. If `f` has a limit from the left at `t`, then that limit is at most
+the lower limit of the functions at `t`. -/
+theorem leftLim_le_liminf_of_tendsto_of_monotone [OrderTopology ι]
+    [ConditionallyCompleteLinearOrder α] [TopologicalSpace α] [ClosedIicTopology α]
+    [ClosedIciTopology α] [l.NeBot]
+    (hD : Dense D) (ht : 𝓝[<] t = ⊥ → t ∈ D) (habove : ∃ d ∈ D, t ≤ d)
+    (hb : ∀ᶠ n in l, Monotone (b n)) (hf : ∃ c, Tendsto f (𝓝[<] t) (𝓝 c))
+    (hbf : ∀ d ∈ D, Tendsto (b · d) l (𝓝 (f d))) : f.leftLim t ≤ liminf (b · t) l := by
+  -- a point of `D` below `t` at which `f` exceeds a given value below the left limit
+  have hD_lt {c : α} (hc : c < f.leftLim t) : ∃ d ∈ D, d ≤ t ∧ c < f d := by
+    obtain h | _ := eq_or_neBot (𝓝[<] t)
+    · exact ⟨t, ht h, le_rfl, leftLim_eq_of_eq_bot f h ▸ hc⟩
+    obtain ⟨d, hdD, hcd, hdt⟩ := ((hD.frequently_mem_nhdsWithin isOpen_Iio).and_eventually
+      (((tendsto_leftLim_of_tendsto hf).eventually_const_lt hc).and self_mem_nhdsWithin)).exists
+    exact ⟨d, hdD, le_of_lt hdt, hcd⟩
+  have hcob : IsCoboundedUnder (· ≥ ·) l (b · t) := by
+    obtain ⟨d, hdD, htd⟩ := habove
+    exact ((hbf d hdD).isBoundedUnder_le.mono_le
+      (hb.mono fun n hn ↦ hn htd)).isCoboundedUnder_ge
+  have hbdd : IsBoundedUnder (· ≥ ·) l (b · t) := by
+    obtain ⟨d, hdD, hdt⟩ : ∃ d ∈ D, d ≤ t := by
+      obtain h | _ := eq_or_neBot (𝓝[<] t)
+      · exact ⟨t, ht h, le_rfl⟩
+      obtain ⟨d, hdD, hdt⟩ :=
+        ((hD.frequently_mem_nhdsWithin (isOpen_Iio (a := t)) (x := t)).and_eventually
+          self_mem_nhdsWithin).exists
+      exact ⟨d, hdD, le_of_lt hdt⟩
+    exact (hbf d hdD).isBoundedUnder_ge.mono_ge (hb.mono fun n hn ↦ hn hdt)
+  refine (le_liminf_iff hcob hbdd).2 fun c hc ↦ ?_
+  obtain ⟨d, hdD, hdt, hcd⟩ := hD_lt hc
+  filter_upwards [hb, (hbf d hdD).eventually_const_lt hcd] with n hn hnd
+  exact hnd.trans_le (hn hdt)
+
 /-- Let monotone functions converge to `f` on a dense set, which contains those of the points
 `s < t` that are isolated on the right. If `f` is right-continuous at `s` and at `t`, then the upper
 limit of the functions at `t` lies between `f s` and `f t`. -/
@@ -185,13 +283,12 @@ theorem limsup_mem_Icc_of_tendsto_of_monotone [ClosedIicTopology ι] [ClosedIciT
   have hbdd : IsBoundedUnder (· ≤ ·) l (b · t) := by
     obtain ⟨d, hdD, htd, -⟩ := hD.exists_mem_Ici_apply_mem ht hft univ_mem
     exact (hbf d hdD).isBoundedUnder_le.mono_le (hb.mono fun n hn ↦ hn htd)
-  have hcob : IsCoboundedUnder (· ≤ ·) l (b · t) := by
-    obtain ⟨d, hdD, hdt, -⟩ := hD.exists_mem_Ico_apply_mem hs hst hfs univ_mem
-    exact ((hbf d hdD).isBoundedUnder_ge.mono_ge
+  obtain ⟨d, hdD, hdt, -⟩ := hD.exists_mem_Ico_apply_mem hs hst hfs univ_mem
+  have hcob : IsCoboundedUnder (· ≤ ·) l (b · t) :=
+    ((hbf d hdD).isBoundedUnder_ge.mono_ge
       (hb.mono fun n hn ↦ hn hdt.2.le)).isCoboundedUnder_le
   exact ⟨(le_limsup_iff hcob hbdd).2 fun c hc ↦
       (hD.eventually_gt_of_tendsto_of_monotone hs hb hfs hbf hst hc).frequently,
-    (limsup_le_iff hcob hbdd).2 fun c hc ↦
-      hD.eventually_lt_of_tendsto_of_monotone ht hb hft hbf hc⟩
+    hD.limsup_le_of_tendsto_of_monotone ht ⟨d, hdD, hdt.2.le⟩ hb hft hbf⟩
 
 end Dense

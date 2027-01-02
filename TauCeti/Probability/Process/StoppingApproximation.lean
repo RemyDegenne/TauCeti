@@ -8,6 +8,7 @@ module
 public import Mathlib.Probability.Process.Stopping
 public import Mathlib.Topology.Order.Cadlag
 public import TauCeti.Topology.Instances.NNReal.Dyadic.Grid
+import TauCeti.Topology.Order.TimeSet
 import Mathlib.Algebra.Order.Floor.Semiring
 import Mathlib.Analysis.SpecificLimits.Basic
 import Mathlib.MeasureTheory.Constructions.BorelSpace.Metrizable
@@ -22,7 +23,7 @@ import TauCeti.Probability.Process.Stopping
 On a second-countable linear order every stopping time is the decreasing limit of stopping times
 with finitely many values
 (`MeasureTheory.IsStoppingTime.exists_seq_antitone_finite_range_tendsto`): the approximating times
-are the least points above it of growing finite sets of times. If the stopping time is bounded by
+are its ceilings in the finite sets `TauCeti.denseFinset ι n`. If the stopping time is bounded by
 `t`, they can be chosen bounded by `t`
 (`MeasureTheory.IsStoppingTime.exists_seq_antitone_finite_range_tendsto_of_le_const`). The values of
 an almost surely right-continuous process along times which tend to a finite time and are eventually
@@ -306,34 +307,16 @@ namespace MeasureTheory.IsStoppingTime
 /-- Every stopping time on a second-countable linear order is the pointwise limit of a decreasing
 sequence of stopping times which are above it and take finitely many values. Neither density of the
 order nor right continuity of the filtration is needed. -/
-theorem exists_seq_antitone_finite_range_tendsto {Ω ι : Type*} [LinearOrder ι] [Nonempty ι]
+theorem exists_seq_antitone_finite_range_tendsto {Ω ι : Type*} [LinearOrder ι]
     [TopologicalSpace ι] [OrderTopology ι] [SecondCountableTopology ι] {mΩ : MeasurableSpace Ω}
     {ℱ : Filtration ι mΩ} {τ : Ω → WithTop ι} (hτ : IsStoppingTime ℱ τ) :
     ∃ σ : ℕ → Ω → WithTop ι, (∀ n, IsStoppingTime ℱ (σ n)) ∧ (∀ n, (range (σ n)).Finite) ∧
-      Antitone σ ∧ (∀ n, τ ≤ σ n) ∧ ∀ ω, Tendsto (σ · ω) atTop (𝓝 (τ ω)) := by
-  classical
-  -- Enumerate a countable set of times which approximates every time from above.
-  obtain ⟨D, -, hDc, hD⟩ := exists_countable_subset_mem_closure_inter_Ici (univ : Set ι)
-  obtain ⟨d, hd⟩ := countable_iff_exists_subset_range.1 hDc
-  -- The `n`-th time is the least of the first `n` points of the enumeration at or above `τ`.
-  let s (n : ℕ) : Finset ι := (Finset.range n).image d
-  let σ (n : ℕ) (ω : Ω) : WithTop ι := ({x ∈ s n | τ ω ≤ x} : Finset ι).min
-  have hle_σ (n : ℕ) (ω : Ω) : τ ω ≤ σ n ω := Finset.le_min fun x hx ↦ (Finset.mem_filter.1 hx).2
-  refine ⟨σ, fun n ↦ hτ.finset_min_filter_le (s n), fun n ↦ ?_, fun n k hnk ω ↦ ?_, hle_σ,
-    fun ω ↦ ?_⟩
-  · refine ((s n).powerset.finite_toSet.image Finset.min).subset ?_
-    rintro _ ⟨ω, rfl⟩
-    exact ⟨_, Finset.mem_powerset.2 (Finset.filter_subset _ _), rfl⟩
-  · exact Finset.min_mono (Finset.filter_subset_filter _
-      (Finset.image_subset_image (Finset.range_mono hnk)))
-  · refine tendsto_order.2 ⟨fun a ha ↦ .of_forall fun n ↦ ha.trans_le (hle_σ n ω), fun b hb ↦ ?_⟩
-    obtain ⟨t, ht⟩ := WithTop.ne_top_iff_exists.1 hb.ne_top
-    obtain ⟨x, hxb, hxD, htx⟩ := mem_closure_iff.1 (hD t (mem_univ t)) _
-      (isOpen_Iio.preimage WithTop.continuous_coe) (mem_preimage.2 (ht ▸ hb : (t : WithTop ι) < b))
-    obtain ⟨i, rfl⟩ := hd hxD
-    filter_upwards [eventually_gt_atTop i] with n hn
-    exact (Finset.min_le (Finset.mem_filter.2 ⟨Finset.mem_image_of_mem d (Finset.mem_range.2 hn),
-      ht ▸ WithTop.coe_le_coe.2 htx⟩)).trans_lt hxb
+      Antitone σ ∧ (∀ n, τ ≤ σ n) ∧ ∀ ω, Tendsto (σ · ω) atTop (𝓝 (τ ω)) :=
+  ⟨fun n ↦ (TauCeti.denseFinset ι n).ceil ∘ τ, fun _ ↦ hτ.ceil _,
+    fun n ↦ (TauCeti.denseFinset ι n).finite_range_ceil_comp τ,
+    fun _ _ hmn ω ↦ Finset.ceil_le_ceil_of_subset (TauCeti.denseFinset_mono ι hmn) (τ ω),
+    fun _ ω ↦ Finset.le_ceil _ (τ ω),
+    fun ω ↦ Finset.tendsto_ceil (fun _ ↦ TauCeti.eventually_mem_denseFinset) (τ ω)⟩
 
 /-- On a second-countable linear order, a stopping time bounded by `t` is the pointwise limit of a
 decreasing sequence of stopping times which are above it, bounded by `t`, and take finitely many
@@ -345,7 +328,6 @@ theorem exists_seq_antitone_finite_range_tendsto_of_le_const {Ω ι : Type*} [Li
     ∃ σ : ℕ → Ω → WithTop ι, (∀ n, IsStoppingTime ℱ (σ n)) ∧ (∀ n, (range (σ n)).Finite) ∧
       Antitone σ ∧ (∀ n, τ ≤ σ n) ∧ (∀ n ω, σ n ω ≤ t) ∧
         ∀ ω, Tendsto (σ · ω) atTop (𝓝 (τ ω)) := by
-  have : Nonempty ι := ⟨t⟩
   obtain ⟨σ, hσ, hfin, hanti, hle, hlim⟩ := hτ.exists_seq_antitone_finite_range_tendsto
   refine ⟨fun n ω ↦ min (σ n ω) t, fun n ↦ (hσ n).min_const t, fun n ↦ ?_,
     fun n k hnk ω ↦ min_le_min_right _ (hanti hnk ω), fun n ω ↦ le_min (hle n ω) (hb ω),
