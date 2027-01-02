@@ -36,15 +36,22 @@ feasible set. No constraint qualification and no convexity hypothesis is needed:
 inequalities themselves carry the argument, and complementary slackness controls the terms with
 `l i ≠ 0`.
 
-**Necessity.** Conversely, when `E` is finite-dimensional, `f` and the `g i` are convex and
-Slater's condition holds (some `x` has `A x = b` and `g i x < 0` for all `i`), every feasible
-minimizer satisfies the KKT conditions (`ContinuousLinearMap.exists_kkt_of_slater`). The
+**Lagrange multipliers.** Let `f` and the `g i` be convex on a set `C`, and let Slater's condition
+hold: some point of `C` has `g i x < 0` for all `i`. If `m ≤ f x` at every `x ∈ C` with `g i x ≤ 0`
+for all `i`, then `m ≤ f x + ∑ i, l i * g i x` at every `x ∈ C`, for some multipliers `l i ≥ 0`
+(`ConvexOn.exists_nonneg_forall_le_add_sum_mul_of_slater`). No minimizer is needed: under the
+constraint `-x ≤ 0` on `ℝ`, the function `exp (-x)` has the lower bound `0` and no minimizer. The
 multipliers come from the theorem of the alternative
 `Convex.exists_nonneg_weights_of_forall_exists_nonneg`, applied in `Option ι → ℝ` to the vectors
-dominating the objective increase and the constraint values at points of the affine fiber
-`{x | A x = b}`; Slater's point makes the objective weight positive
-(`TauCeti.exists_lagrange_multipliers_of_slater`). Then `xs` minimizes the Lagrangian
-`f + ∑ i, l i * g i` on the fiber, so some `-(Aᵀ y)` is a subgradient of the Lagrangian
+dominating `f x - m` and the constraint values at points of `C`; Slater's point makes the objective
+weight positive. For a feasible minimizer `xs` and `m = f xs`, the inequality at `x = xs` gives
+complementary slackness (`TauCeti.exists_lagrange_multipliers_of_slater`).
+
+**Necessity.** Conversely, when `E` is finite-dimensional, `f` and the `g i` are convex and
+Slater's condition holds (some `x` has `A x = b` and `g i x < 0` for all `i`), every feasible
+minimizer satisfies the KKT conditions (`ContinuousLinearMap.exists_kkt_of_slater`). With the
+multipliers of the previous paragraph for the affine fiber `C = {x | A x = b}`, `xs` minimizes the
+Lagrangian `f + ∑ i, l i * g i` on the fiber, so some `-(Aᵀ y)` is a subgradient of the Lagrangian
 (`ContinuousLinearMap.exists_neg_adjoint_mem_subdifferential_of_isMinOn`: by the first-order
 condition `TauCeti.zero_mem_subdifferential_add_normalCone_of_isMinOn` a normal vector of the
 fiber cancels a subgradient, and the normal vectors of the fiber are orthogonal to `ker A`, hence
@@ -56,6 +63,9 @@ and of the `l i * g i`.
 
 * `ContinuousLinearMap.isMinOn_of_kkt` — **sufficiency of the Karush–Kuhn–Tucker conditions**:
   `f xs ≤ f x` for every feasible `x`.
+* `ConvexOn.exists_nonneg_forall_le_add_sum_mul_of_slater` — **Lagrange multipliers for a lower
+  bound**: for convex `f`, `g i` on a set `C` with a strictly feasible point, a lower bound of `f`
+  on `{x ∈ C | ∀ i, g i x ≤ 0}` is a lower bound of `f + ∑ i, l i * g i` on `C` for some `l i ≥ 0`.
 * `TauCeti.exists_lagrange_multipliers_of_slater` — **Lagrange multipliers under Slater's
   condition**: for convex `f`, `g i` on a set `C` with a strictly feasible point, a minimizer of
   `f` on `{x ∈ C | ∀ i, g i x ≤ 0}` minimizes `f + ∑ i, l i * g i` on `C` for some `l i ≥ 0`
@@ -73,12 +83,27 @@ and of the `l i * g i`.
   Springer, 2006, Theorem 3.2.8, p. 44.
 * S. Boyd and L. Vandenberghe, *Convex Optimization*, Cambridge University Press, 2004, §5.5.3,
   pp. 243–244 (for differentiable data).
+* D. G. Luenberger, *Optimization by Vector Space Methods*, Wiley, 1969, §8.3, Theorem 1 (for the
+  multipliers of a lower bound and of a minimizer on a convex set).
 
 The argument for sufficiency follows `CKMA.HasConvexKKTMultipliers.isMinOn`, and the argument for
 necessity follows `CKMA.exists_convexKKTMultipliers`, in `CKMA/Analysis/Convex/Duality/KKT.lean`
 of B. Braams, `lean-CKMA` (<https://github.com/bjbraams/lean-CKMA>), which are stated for the
 evaluation pairing with values in `Fin m → ℝ`; here they are restated for the inner product
 pairing, a general equality constraint `A : E →L[ℝ] F` and the Hilbert adjoint.
+
+## Provenance
+
+Adapted from LMLExplore (https://github.com/LeanMachineLearning/LMLExplore), commit
+`cfea14054091173f5a8178327b47a4b3918f5b0e`, Apache 2.0, Copyright (c) 2026 LMLExplore contributors:
+file `LMLExplore/Analysis/Convex/LagrangeDuality.lean`, declarations
+`LMLExplore.exists_forall_le_add_sum_mul_of_slater`,
+`LMLExplore.exists_forall_le_add_sum_mul_of_convexLike` and
+`IsMinOn.exists_mul_eq_zero_and_isMinOn_add_sum_mul_of_slater`, for
+`ConvexOn.exists_nonneg_forall_le_add_sum_mul_of_slater` and the derivation of
+`TauCeti.exists_lagrange_multipliers_of_slater` from it. Here the weights come from
+`Convex.exists_nonneg_weights_of_forall_exists_nonneg` and the multipliers are real numbers
+`l i ≥ 0` instead of elements of `ℝ≥0`.
 -/
 
 public section
@@ -88,67 +113,71 @@ open scoped InnerProductSpace RealInnerProductSpace Pointwise
 
 namespace TauCeti
 
+/-- **Lagrange multipliers for a lower bound, under Slater's condition.** Let `f` and `g i`
+(finitely many) be real functions convex on a set `C`, and let some point of `C` satisfy `g i x < 0`
+for every `i`. If `m ≤ f x` for every `x ∈ C` with `g i x ≤ 0` for all `i`, then there are
+multipliers `l i ≥ 0` such that `m ≤ f x + ∑ i, l i * g i x` for every `x ∈ C`. No minimizer of `f`
+is assumed to exist; for a minimizer, see `TauCeti.exists_lagrange_multipliers_of_slater`. -/
+theorem _root_.ConvexOn.exists_nonneg_forall_le_add_sum_mul_of_slater {E ι : Type*}
+    [AddCommMonoid E] [SMul ℝ E] [Fintype ι] {C : Set E} {f : E → ℝ} {g : ι → E → ℝ}
+    (hf : ConvexOn ℝ C f) (hg : ∀ i, ConvexOn ℝ C (g i)) (hslater : ∃ x ∈ C, ∀ i, g i x < 0)
+    {m : ℝ} (hm : ∀ x ∈ C, (∀ i, g i x ≤ 0) → m ≤ f x) :
+    ∃ l : ι → ℝ, (∀ i, 0 ≤ l i) ∧ ∀ x ∈ C, m ≤ f x + ∑ i, l i * g i x := by
+  obtain ⟨x₀, hx₀, hx₀g⟩ := hslater
+  -- the vectors dominating the objective excess over `m` (`none`) and the constraint values
+  -- (`some i`) at a point of `C` form a convex set with no vector of negative coordinates
+  let h (j : Option ι) (x : E) : ℝ := j.elim (f x - m) fun i => g i x
+  have hh : ∀ j, ConvexOn ℝ C (h j)
+    | none => by
+      simpa only [h, Option.elim_none, sub_eq_add_neg, Pi.add_def] using hf.add_const (-m)
+    | some i => hg i
+  have hS : Convex ℝ {p : Option ι → ℝ | ∃ x ∈ C, ∀ j, h j x ≤ p j} := by
+    rintro p ⟨x, hx, hxp⟩ q ⟨y, hy, hyq⟩ a b ha hb hab
+    exact ⟨a • x + b • y, hf.1 hx hy ha hb hab, fun j => ((hh j).2 hx hy ha hb hab).trans <|
+      add_le_add (smul_le_smul_of_nonneg_left (hxp j) ha) (smul_le_smul_of_nonneg_left (hyq j) hb)⟩
+  obtain ⟨w, hw, hσ, hwS⟩ := hS.exists_nonneg_weights_of_forall_exists_nonneg
+    ⟨_, x₀, hx₀, fun _ => le_rfl⟩ <| by
+      rintro p ⟨x, hx, hxp⟩
+      by_contra! hp
+      exact ((hxp none).trans_lt (hp none)).not_ge
+        (sub_nonneg.2 (hm x hx fun i => (hxp (some i)).trans (hp (some i)).le))
+  have hwC (x : E) (hx : x ∈ C) : 0 ≤ w none * (f x - m) + ∑ i, w (some i) * g i x := by
+    simpa only [Fintype.sum_option, h, Option.elim_none, Option.elim_some]
+      using hwS _ ⟨x, hx, fun _ => le_rfl⟩
+  -- Slater's point forces a positive weight on the objective
+  have hwn : 0 < w none := by
+    refine (hw none).lt_of_ne' fun h0 => hσ.ne' ?_
+    have hle : (fun i => w (some i) * g i x₀) ≤ 0 := fun i =>
+      mul_nonpos_of_nonneg_of_nonpos (hw _) (hx₀g i).le
+    have hzero := (Fintype.sum_eq_zero_iff_of_nonpos hle).1
+      ((Fintype.sum_nonpos hle).antisymm (by simpa [h0] using hwC x₀ hx₀))
+    simp [Fintype.sum_option, h0,
+      fun i => (mul_eq_zero.1 (congrFun hzero i)).resolve_right (hx₀g i).ne]
+  -- normalize the objective weight to `1`
+  refine ⟨fun i => w (some i) / w none, fun i => div_nonneg (hw _) hwn.le, fun x hx => ?_⟩
+  have hdiv := div_nonneg (hwC x hx) hwn.le
+  rw [add_div, mul_div_cancel_left₀ _ hwn.ne', Finset.sum_div] at hdiv
+  simp only [div_mul_eq_mul_div]
+  linarith
+
 /-- **Lagrange multipliers under Slater's condition.** Let `f` and `g i` (finitely many) be real
-functions convex on a set `C` of a real vector space, and let some point of `C` satisfy
-`g i x < 0` for every `i`. If `xs ∈ C` satisfies `g i xs ≤ 0` and minimizes `f` on
-`{x | x ∈ C ∧ ∀ i, g i x ≤ 0}`, then there are multipliers `l i ≥ 0` with complementary slackness
-`l i * g i xs = 0` such that `xs` minimizes the Lagrangian `f + ∑ i, l i * g i` on all of `C`. -/
-theorem exists_lagrange_multipliers_of_slater {E ι : Type*} [AddCommGroup E] [Module ℝ E]
+functions convex on a set `C`, and let some point of `C` satisfy `g i x < 0` for every `i`. If
+`xs ∈ C` satisfies `g i xs ≤ 0` and minimizes `f` on `{x | x ∈ C ∧ ∀ i, g i x ≤ 0}`, then there are
+multipliers `l i ≥ 0` with complementary slackness `l i * g i xs = 0` such that `xs` minimizes the
+Lagrangian `f + ∑ i, l i * g i` on all of `C`. -/
+theorem exists_lagrange_multipliers_of_slater {E ι : Type*} [AddCommMonoid E] [SMul ℝ E]
     [Fintype ι] {C : Set E} {f : E → ℝ} {g : ι → E → ℝ} (hf : ConvexOn ℝ C f)
     (hg : ∀ i, ConvexOn ℝ C (g i)) (hslater : ∃ x ∈ C, ∀ i, g i x < 0) {xs : E} (hxs : xs ∈ C)
     (hxsg : ∀ i, g i xs ≤ 0) (hmin : IsMinOn f {x | x ∈ C ∧ ∀ i, g i x ≤ 0} xs) :
     ∃ l : ι → ℝ, (∀ i, 0 ≤ l i) ∧ (∀ i, l i * g i xs = 0) ∧
       ∀ x ∈ C, f xs ≤ f x + ∑ i, l i * g i x := by
-  -- the vectors dominating the objective increase (`none`) and the constraint values (`some i`)
-  -- at a point of `C` form a convex set with no vector of negative coordinates
-  set S : Set (Option ι → ℝ) :=
-    {p | ∃ z ∈ C, f z - f xs ≤ p none ∧ ∀ i, g i z ≤ p (some i)}
-  have hS : Convex ℝ S := by
-    rintro p ⟨z, hz, hzf, hzg⟩ q ⟨w, hw, hwf, hwg⟩ a d ha hd had
-    refine ⟨a • z + d • w, hf.1 hz hw ha hd had, ?_, fun i => ?_⟩
-    · have h := hf.2 hz hw ha hd had
-      simp only [smul_eq_mul, Pi.add_apply, Pi.smul_apply] at h ⊢
-      linarith [mul_le_mul_of_nonneg_left hzf ha, mul_le_mul_of_nonneg_left hwf hd,
-        (by rw [← add_mul, had, one_mul] : a * f xs + d * f xs = f xs)]
-    · have h := (hg i).2 hz hw ha hd had
-      simp only [smul_eq_mul, Pi.add_apply, Pi.smul_apply] at h ⊢
-      linarith [mul_le_mul_of_nonneg_left (hzg i) ha, mul_le_mul_of_nonneg_left (hwg i) hd]
-  have hP (z : E) (hz : z ∈ C) : (fun j => j.elim (f z - f xs) fun i => g i z) ∈ S :=
-    ⟨z, hz, le_rfl, fun _ => le_rfl⟩
-  have hN (p : Option ι → ℝ) (hp : p ∈ S) : ∃ j, 0 ≤ p j := by
-    obtain ⟨z, hz, hzf, hzg⟩ := hp
-    by_contra! h
-    have := isMinOn_iff.1 hmin z ⟨hz, fun i => (hzg i).trans (h (some i)).le⟩
-    linarith [h none]
-  obtain ⟨w, hw, hσ, hwS⟩ := hS.exists_nonneg_weights_of_forall_exists_nonneg ⟨_, hP xs hxs⟩ hN
-  have hmem (z : E) (hz : z ∈ C) : 0 ≤ w none * (f z - f xs) + ∑ i, w (some i) * g i z := by
-    simpa only [Fintype.sum_option, Option.elim_none, Option.elim_some] using hwS _ (hP z hz)
-  -- Slater's point forces a positive weight on the objective
-  obtain ⟨x₀, hx₀, hx₀g⟩ := hslater
-  have hwn : 0 < w none := by
-    refine (hw none).lt_of_ne fun h0 => ?_
-    rw [Fintype.sum_option, ← h0, zero_add] at hσ
-    obtain ⟨i, -, hi⟩ := Finset.exists_lt_of_sum_lt (s := Finset.univ) (f := fun _ => (0 : ℝ))
-      (g := fun i => w (some i)) (by simpa using hσ)
-    have hlt : ∑ i, w (some i) * g i x₀ < ∑ _i : ι, (0 : ℝ) :=
-      Finset.sum_lt_sum (fun j _ => mul_nonpos_of_nonneg_of_nonpos (hw _) (hx₀g j).le)
-        ⟨i, Finset.mem_univ i, mul_neg_of_pos_of_neg hi (hx₀g i)⟩
-    have := hmem x₀ hx₀
-    rw [← h0, zero_mul, zero_add] at this
-    simp only [Finset.sum_const_zero] at hlt
-    linarith
-  -- normalize the objective weight to `1`
-  have hlag (z : E) (hz : z ∈ C) : f xs ≤ f z + ∑ i, w (some i) / w none * g i z := by
-    have h := div_nonneg (hmem z hz) hwn.le
-    rw [add_div, mul_div_cancel_left₀ _ hwn.ne', Finset.sum_div] at h
-    simp only [div_mul_eq_mul_div] at h ⊢
-    linarith
-  have hle : ∀ i ∈ Finset.univ, w (some i) / w none * g i xs ≤ 0 := fun i _ =>
-    mul_nonpos_of_nonneg_of_nonpos (div_nonneg (hw _) hwn.le) (hxsg i)
-  have hcs := (Finset.sum_eq_zero_iff_of_nonpos hle).1
-    (le_antisymm (Finset.sum_nonpos hle) (by linarith [hlag xs hxs]))
-  exact ⟨fun i => w (some i) / w none, fun i => div_nonneg (hw _) hwn.le,
-    fun i => hcs i (Finset.mem_univ i), hlag⟩
+  obtain ⟨l, hl, hlag⟩ := hf.exists_nonneg_forall_le_add_sum_mul_of_slater hg hslater
+    fun x hx hxg => isMinOn_iff.1 hmin x ⟨hx, hxg⟩
+  -- at `xs` the sum of the nonpositive terms `l i * g i xs` is nonnegative
+  have hle : (fun i => l i * g i xs) ≤ 0 := fun i =>
+    mul_nonpos_of_nonneg_of_nonpos (hl i) (hxsg i)
+  exact ⟨l, hl, congrFun <| (Fintype.sum_eq_zero_iff_of_nonpos hle).1 <|
+    (Fintype.sum_nonpos hle).antisymm ((le_add_iff_nonneg_right _).1 (hlag xs hxs)), hlag⟩
 
 end TauCeti
 
