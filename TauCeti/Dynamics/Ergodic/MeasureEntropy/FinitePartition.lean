@@ -9,6 +9,7 @@ public import TauCeti.Dynamics.Ergodic.MeasureEntropy.Congr
 public import TauCeti.InformationTheory.LabelEntropy
 public import TauCeti.InformationTheory.PartitionEntropy.Conditional
 import TauCeti.InformationTheory.PartitionEntropy.Finite
+import TauCeti.InformationTheory.PartitionEntropy.RestrictLabel
 
 /-!
 # Entropy rates under conditional entropy, and the finite-partition formula
@@ -28,6 +29,9 @@ the measurable finite labels.
   `H(join_n a | join_n b) ≤ n * H(a | b)`.
 * `TauCeti.partitionEntropyRate_le_add_of_forall_conditionalPartitionEntropy_le`: if
   `H(join_n a | join_n b) ≤ C + n * c` for all `n`, with `C` finite, then `h(T, a) ≤ h(T, b) + c`.
+* `TauCeti.partitionEntropyRate_le_of_forall_conditionalPartitionEntropy_le`: if `a` is finite and
+  `H(join_n a | b) ≤ C + n * c` for all `n ≥ 1`, with `C` finite and `b` a fixed countable label, of
+  finite or infinite entropy, then `h(T, a) ≤ c`.
 * `TauCeti.partitionEntropyRate_le_add_conditionalPartitionEntropy`:
   `h(T, a) ≤ h(T, b) + H(a | b)`.
 * `TauCeti.abs_toReal_partitionEntropyRate_sub_le`: on finite labels,
@@ -43,7 +47,7 @@ the measurable finite labels.
 
 public section
 
-open MeasureTheory Filter Topology
+open MeasureTheory Filter Set Topology
 open scoped ENNReal
 
 namespace TauCeti
@@ -130,6 +134,57 @@ theorem partitionEntropyRate_le_add_conditionalPartitionEntropy [IsZeroOrProbabi
     fun n ↦ by
       rw [zero_add]
       exact conditionalPartitionEntropy_iteratedPartitionLabel_le_mul hT ha hb n
+
+/-- The preimages of the finite sets of values of a countable label exhaust a finite measure. -/
+private theorem tendsto_measure_compl_preimage_finset [IsFiniteMeasure μ] (hb : Measurable b) :
+    Tendsto (fun s : Finset κ ↦ μ (b ⁻¹' s)ᶜ) atTop (𝓝 0) := by
+  have h := tendsto_measure_iInter_atTop (μ := μ) (s := fun s : Finset κ ↦ (b ⁻¹' s)ᶜ)
+    (fun s ↦ (hb s.measurableSet).compl.nullMeasurableSet)
+    (fun s t hst ↦ compl_subset_compl.2 (preimage_mono (Finset.coe_subset.2 hst)))
+    ⟨∅, measure_ne_top _ _⟩
+  rwa [← compl_iUnion, ← preimage_iUnion,
+    iUnion_eq_univ_iff.2 fun j ↦ ⟨{j}, Finset.mem_coe.2 (Finset.mem_singleton_self j)⟩,
+    preimage_univ, compl_univ, measure_empty] at h
+
+omit [Countable ι] in
+/-- **Conditioning on a countable label does not lower the rate of a finite label.** Let `a` be a
+measurable label with finitely many values and `b` a measurable countable label, of finite or
+infinite entropy. If the conditional entropies of the itineraries of `a` given `b` grow at most
+like `C + n * c` with `C` finite, then `h(T, a) ≤ c`. -/
+theorem partitionEntropyRate_le_of_forall_conditionalPartitionEntropy_le [Finite ι]
+    [IsZeroOrProbabilityMeasure μ] (hT : Measurable T) (ha : Measurable a) (hb : Measurable b)
+    {C c : ℝ≥0∞} (hC : C ≠ ∞)
+    (h : ∀ n : ℕ, 0 < n →
+      conditionalPartitionEntropy μ (iteratedPartitionLabel T a n) b ≤ C + n * c) :
+    partitionEntropyRate μ T a ≤ c := by
+  classical
+  have := Fintype.ofFinite ι
+  set L := ENNReal.ofReal (Real.log (Fintype.card ι))
+  have hcard (n : ℕ) : ENNReal.ofReal (Real.log (Fintype.card (Fin n → ι))) = n * L := by
+    rw [Fintype.card_fun, Fintype.card_fin, Nat.cast_pow, Real.log_pow,
+      ENNReal.ofReal_mul n.cast_nonneg, ENNReal.ofReal_natCast]
+  -- Lumping the values of `b` outside a finite set `s` leaves a label `b'` of finite entropy.
+  have hs (s : Finset κ) : partitionEntropyRate μ T a ≤ c + μ (b ⁻¹' s)ᶜ * L := by
+    set b' := restrictLabel b (b ⁻¹' s)
+    refine partitionEntropyRate_le_of_forall_le_add (ENNReal.add_ne_top.2
+      ⟨countablePartitionEntropy_restrictLabel_preimage_ne_top μ b s, hC⟩) fun n hn ↦ ?_
+    have han := measurable_iteratedPartitionLabel hT ha n
+    calc countablePartitionEntropy μ (iteratedPartitionLabel T a n)
+      _ ≤ countablePartitionEntropy μ b' +
+          conditionalPartitionEntropy μ (iteratedPartitionLabel T a n) b' :=
+        (countablePartitionEntropy_comp_le (fun x ↦ (iteratedPartitionLabel T a n x, b' x))
+          Prod.fst).trans_eq (countablePartitionEntropy_pair_eq_add han _)
+      _ ≤ countablePartitionEntropy μ b' + ((C + n * c) + μ (b ⁻¹' s)ᶜ * (n * L)) := by
+        rw [← hcard]
+        gcongr
+        refine (conditionalPartitionEntropy_restrictLabel_preimage_le han hb
+          s.measurableSet).trans ?_
+        gcongr
+        exact h n hn
+      _ = _ := by ring
+  refine ge_of_tendsto' (x := atTop) ?_ hs
+  simpa using (ENNReal.Tendsto.mul_const (tendsto_measure_compl_preimage_finset hb)
+    (.inr (ENNReal.ofReal_ne_top : L ≠ ∞))).const_add c
 
 end Countable
 

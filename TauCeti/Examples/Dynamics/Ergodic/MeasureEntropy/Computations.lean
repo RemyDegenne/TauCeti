@@ -77,7 +77,7 @@ theorem measureEntropy_markovChainLaw_fairBit_twoStateChain (p : unitInterval) :
     ENNReal.ofReal_add (negMulLog_nonneg (unitInterval.nonneg p) (unitInterval.le_one p))
       (negMulLog_nonneg (sub_nonneg.2 (unitInterval.le_one p))
         (sub_le_self _ (unitInterval.nonneg p)))]
-  simp only [Fintype.sum_bool, fairBit_singleton, twoStateChain_false_real_true,
+  simp only [tsum_fintype, Fintype.sum_bool, fairBit_singleton, twoStateChain_false_real_true,
     twoStateChain_false_real_false, twoStateChain_true_real_true, twoStateChain_true_real_false]
   calc _ = (2⁻¹ + 2⁻¹) * (ENNReal.ofReal (negMulLog p) + ENNReal.ofReal (negMulLog (1 - p))) := by
         ring

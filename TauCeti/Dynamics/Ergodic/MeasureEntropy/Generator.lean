@@ -48,6 +48,9 @@ countable labels `ζ N` with `h(T, ζ N) ≤ c`, every measurable finite label `
   label `η` and countable one-sided generator `ξ`, when `T` preserves a probability measure.
 * `TauCeti.measureEntropy_eq_partitionEntropyRate_of_generator`: the Kolmogorov–Sinai theorem
   for one-sided generators.
+* `TauCeti.measureEntropy_le_of_generator`: for a countable one-sided generator `ξ` and a countable
+  label `b`, of finite or infinite entropy, the bounds `H(join_n ξ | b) ≤ C + n * c` with `C` finite
+  give `h(T) ≤ c`.
 
 ## References
 
@@ -134,5 +137,43 @@ theorem measureEntropy_eq_partitionEntropyRate_of_generator [IsProbabilityMeasur
   refine le_antisymm ?_ (partitionEntropyRate_le_measureEntropy_of_countable T hξ hH)
   rw [measureEntropy_eq_iSup_fin hT]
   exact iSup₂_le fun n η ↦ iSup_le fun hη ↦ partitionEntropyRate_le_of_generator hT hξ hgen hη
+
+/-- **Entropy bound from a generator of any entropy.** Let `T` preserve a probability (or zero)
+measure `μ`, let `ξ` be a measurable countable label that is a one-sided generator, and let `b` be a
+measurable countable label; neither is assumed to have finite entropy. If the conditional entropies
+of the itineraries of `ξ` given `b` grow at most like `C + n * c` with `C` finite, then the
+Kolmogorov–Sinai entropy is at most `c`. -/
+theorem measureEntropy_le_of_generator [IsZeroOrProbabilityMeasure μ]
+    (hT : MeasurePreserving T μ μ) [Countable ι] [MeasurableSpace ι] [MeasurableSingletonClass ι]
+    {ξ : X → ι} (hξ : Measurable ξ)
+    (hgen : ∀ s : Set X, MeasurableSet s → ∃ t : Set X,
+      MeasurableSet[⨆ k : ℕ, MeasurableSpace.comap (fun x ↦ ξ (T^[k] x)) ‹_›] t ∧ s =ᵐ[μ] t)
+    [Countable κ] [MeasurableSpace κ] [MeasurableSingletonClass κ] {b : X → κ} (hb : Measurable b)
+    {C c : ℝ≥0∞} (hC : C ≠ ∞)
+    (h : ∀ n : ℕ, 0 < n →
+      conditionalPartitionEntropy μ (iteratedPartitionLabel T ξ n) b ≤ C + n * c) :
+    measureEntropy μ T ≤ c := by
+  rcases eq_or_ne c ∞ with rfl | hc
+  · exact le_top
+  rcases eq_zero_or_isProbabilityMeasure μ with rfl | _
+  · rw [measureEntropy_eq_zero_of_forall fun a _ ↦ by simp [countablePartitionEntropy_def]]
+    exact zero_le
+  have hξN := measurable_iteratedPartitionLabel hT.measurable hξ
+  rw [measureEntropy_eq_iSup_of_monotone hT (monotone_comap_iteratedPartitionLabel T ξ)
+    (fun N ↦ (hξN N).comap_le) fun s hs ↦ (hgen s hs).imp fun _ ht ↦
+      ⟨iSup_comap_iterate_le_iSup_comap_iteratedPartitionLabel T ξ _ ht.1, ht.2⟩]
+  refine iSup₂_le fun N k ↦ iSup₂_le fun η hη ↦ ?_
+  obtain ⟨x₀⟩ := nonempty_of_isProbabilityMeasure μ
+  have : Nonempty (Fin k) := ⟨η x₀⟩
+  -- A finite label measurable for the itinerary of length `N` is a function of it.
+  obtain ⟨g, rfl⟩ := (Function.factorsThrough_iff η).1 hη.factorsThrough
+  refine partitionEntropyRate_le_of_forall_conditionalPartitionEntropy_le hT.measurable
+    ((measurable_of_countable g).comp (hξN N)) hb
+    (ENNReal.add_ne_top.2 ⟨hC, ENNReal.mul_ne_top (ENNReal.natCast_ne_top N) hc⟩) fun n hn ↦ ?_
+  rw [iteratedPartitionLabel_comp, iteratedPartitionLabel_iteratedPartitionLabel]
+  refine (conditionalPartitionEntropy_comp_le _ _ hb).trans <|
+    (conditionalPartitionEntropy_comp_le _ _ hb).trans <| (h (n + N) (by omega)).trans_eq ?_
+  push_cast
+  ring
 
 end TauCeti

@@ -354,8 +354,9 @@ theorem invariant_toMeasure_pmf : P.kernel.Invariant P.pmf.toMeasure := by
 theorem measureEntropy_markovChainLaw :
     measureEntropy (markovChainLaw P.pmf.toMeasure P.kernel) (TauCeti.Probability.shift α) =
       ENNReal.ofReal (Real.log P.root) := by
-  rw [measureEntropy_markovShift P.invariant_toMeasure_pmf,
-    ← P.sum_mass_mul_sum_negMulLog_transition]
+  rw [measureEntropy_markovShift P.invariant_toMeasure_pmf]
+  simp only [tsum_fintype]
+  rw [← P.sum_mass_mul_sum_negMulLog_transition]
   have hk (i j : α) : (P.kernel i).real {j} = P.transition i j := by
     rw [Measure.real, P.kernel_apply_singleton, ENNReal.toReal_ofReal (P.transition_nonneg i j)]
   simp_rw [hk, P.toMeasure_pmf_singleton]

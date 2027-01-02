@@ -34,6 +34,8 @@ of the partitions `T^[-k] a`, `k < n`. At `n = 0` it is the unique empty tuple.
   measurable map are measurable.
 * `TauCeti.preimage_iteratedPartitionLabel_subset_ball_dynEntourage`: if points with the same label
   are `U`-related, the atoms of the itineraries lie in dynamical balls for `U`.
+* `TauCeti.partitionEntropyRate_le_of_forall_le_add`: if `H(join_n a) ≤ C + n * c` for all `n ≥ 1`,
+  with `C` finite, then `h_μ(T, a) ≤ c`.
 * `TauCeti.countablePartitionEntropy_iteratedPartitionLabel_add_le`: for a measure-preserving map
   under a probability (or zero) measure the itinerary entropies are subadditive,
   `H(join_{m+n} a) ≤ H(join_m a) + H(join_n a)`.
@@ -190,6 +192,22 @@ theorem partitionEntropyRate_eq_of_countablePartitionEntropy_eq_mul {T : X → X
   refine (iInf_congr fun n ↦ ?_).trans iInf_const
   simp [h (n + 1) n.succ_pos, mul_comm _ c, ENNReal.mul_div_cancel_right]
 
+/-- If the entropy of the length-`n` itinerary grows at most like `C + n * c` with `C` finite, the
+entropy rate is at most `c`. -/
+theorem partitionEntropyRate_le_of_forall_le_add {T : X → X} {a : X → ι} {C c : ℝ≥0∞}
+    (hC : C ≠ ∞)
+    (h : ∀ n : ℕ, 0 < n →
+      countablePartitionEntropy μ (iteratedPartitionLabel T a n) ≤ C + n * c) :
+    partitionEntropyRate μ T a ≤ c := by
+  have hlim : Tendsto (fun n : ℕ ↦ C / n + c) atTop (𝓝 c) := by
+    simpa using (ENNReal.Tendsto.const_div ENNReal.tendsto_nat_nhds_top (.inr hC)).add_const c
+  refine ge_of_tendsto hlim ?_
+  filter_upwards [eventually_gt_atTop 0] with n hn
+  refine ((partitionEntropyRate_le_div hn μ T a).trans
+    (ENNReal.div_le_div_right (h n hn) _)).trans_eq ?_
+  rw [ENNReal.add_div, mul_comm, ENNReal.mul_div_cancel_right (by exact_mod_cast hn.ne')
+    (ENNReal.natCast_ne_top n)]
+
 /-- The Kolmogorov–Sinai entropy of `T` with respect to `μ`: the supremum of the entropy rates of
 the measurable labels `a : X → ℕ` of finite entropy. -/
 noncomputable def measureEntropy (μ : Measure X) (T : X → X) : ℝ≥0∞ :=
@@ -251,15 +269,9 @@ theorem countablePartitionEntropy_iteratedPartitionLabel_id (μ : Measure X) (a 
 /-- A label of finite entropy has rate zero under the identity. -/
 theorem partitionEntropyRate_id {a : X → ι} (hfin : countablePartitionEntropy μ a ≠ ∞) :
     partitionEntropyRate μ id a = 0 := by
-  rw [partitionEntropyRate_def]
-  simp only [countablePartitionEntropy_iteratedPartitionLabel_id]
-  have h : Tendsto (fun n : ℕ ↦ ((n : ℝ≥0∞) + 1)⁻¹) atTop (𝓝 0) := by
-    refine (ENNReal.tendsto_inv_nat_nhds_zero.comp (tendsto_add_atTop_nat 1)).congr fun n ↦ ?_
-    simp
-  have h' : Tendsto (fun n : ℕ ↦ countablePartitionEntropy μ a / ((n : ℝ≥0∞) + 1)) atTop
-      (𝓝 0) := by
-    simpa [div_eq_mul_inv] using ENNReal.Tendsto.const_mul h (Or.inr hfin)
-  exact le_antisymm (ge_of_tendsto' h' fun n ↦ iInf_le _ n) bot_le
+  refine nonpos_iff_eq_zero.mp (partitionEntropyRate_le_of_forall_le_add hfin fun n hn ↦ ?_)
+  obtain ⟨m, rfl⟩ := Nat.exists_eq_add_one.2 hn
+  rw [countablePartitionEntropy_iteratedPartitionLabel_id, mul_zero, add_zero]
 
 /-- The identity has Kolmogorov–Sinai entropy zero. -/
 @[simp]
@@ -435,16 +447,8 @@ theorem measureEntropy_eq_zero_of_iterate_eq_id [IsZeroOrProbabilityMeasure μ] 
       rw [Function.IsPeriodicPt.iterate_mod_apply (congrFun hTp x)]
     rw [this]
     exact countablePartitionEntropy_comp_le _ _
-  have hC : C ≠ ∞ := countablePartitionEntropy_iteratedPartitionLabel_ne_top hT ha hfin p
-  have h0 : Tendsto (fun n : ℕ ↦ countablePartitionEntropy μ (iteratedPartitionLabel T a n) / n)
-      atTop (𝓝 0) := by
-    have hCn : Tendsto (fun n : ℕ ↦ C * (n : ℝ≥0∞)⁻¹) atTop (𝓝 0) := by
-      simpa using ENNReal.Tendsto.const_mul ENNReal.tendsto_inv_nat_nhds_zero (Or.inr hC)
-    refine tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hCn
-      (fun _ ↦ zero_le) fun n ↦ ?_
-    rw [div_eq_mul_inv]
-    gcongr
-    exact hle n
-  exact (tendsto_nhds_unique (tendsto_partitionEntropyRate hT ha) h0).le
+  exact partitionEntropyRate_le_of_forall_le_add
+    (countablePartitionEntropy_iteratedPartitionLabel_ne_top hT ha hfin p) fun n _ ↦ by
+      simpa using hle n
 
 end TauCeti
