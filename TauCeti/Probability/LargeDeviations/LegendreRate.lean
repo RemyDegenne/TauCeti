@@ -5,7 +5,7 @@ Authors: The Tau Ceti contributors
 -/
 module
 
-public import Mathlib.Analysis.Calculus.FDeriv.Defs
+public import Mathlib.Analysis.Calculus.Gradient.Basic
 public import Mathlib.Analysis.SpecialFunctions.Log.ENNRealLog
 public import Mathlib.MeasureTheory.Constructions.Pi
 public import Mathlib.MeasureTheory.Integral.Bochner.Basic
@@ -14,6 +14,7 @@ public import TauCeti.Analysis.Convex.Conjugate.Basic
 public import TauCeti.Probability.LargeDeviations.Basic
 import TauCeti.Analysis.Analytic.ExponentialIntegral
 import TauCeti.Analysis.Convex.Combination
+import TauCeti.Analysis.Convex.Differentiability
 import TauCeti.Analysis.Convex.EffectiveDomain.Basic
 import TauCeti.Analysis.Convex.EffectiveDomain.Cover
 import TauCeti.Analysis.Convex.EffectiveDomain.Infimum
@@ -68,6 +69,9 @@ subject to the truncation at zero.
   nonnegative.
 * `TauCeti.Probability.isGoodRateFunction_legendreRate`: in finite dimension, if `0` is an
   interior point of `{t | Λ t < ⊤}`, then `legendreRate Λ` is a good rate function.
+* `TauCeti.Probability.coe_legendreRate_of_hasGradientAt`: if `Λ` is convex, never `⊥`, satisfies
+  `Λ 0 ≤ 0` and has gradient `y` at a point `η` of its effective domain, then the Legendre transform
+  at `y` is `⟪η, y⟫ - Λ η`.
 * `MeasureTheory.Measure.convex_epigraph_logMGF`,
   `MeasureTheory.Measure.lowerSemicontinuous_logMGF`: `ν.logMGF` has a convex epigraph and is lower
   semicontinuous.
@@ -89,6 +93,8 @@ subject to the truncation at zero.
   generating function of the sample means, normalized as in the Gärtner–Ellis theorem.
 * `MeasureTheory.Measure.logMGF_lt_top_iff`, `MeasureTheory.Measure.logMGF_eq_cgf`: `ν.logMGF t < ⊤`
   exactly when `exp ⟪t, ·⟫` is integrable; for a nonzero measure it is then Mathlib's real `cgf`.
+* `MeasureTheory.Measure.toReal_logMGF`: the real part of `ν.logMGF t` is the logarithm of the
+  Bochner integral of `exp ⟪t, ·⟫`.
 * `MeasureTheory.Measure.inner_integral_le_logMGF`,
   `MeasureTheory.Measure.legendreRate_logMGF_integral`: Jensen's inequality
   `⟪t, m⟫ ≤ ν.logMGF t` at the mean `m` of an integrable probability law, so that its Cramér
@@ -255,6 +261,19 @@ theorem biInf_Ioi_legendreRate_le {Λ : ℝ → EReal} {x y : ℝ} (hxy : x < y)
   exact EReal.coe_ennreal_le_coe_ennreal_iff.1 (le_trans (le_iInf₂ fun z hz ↦
     EReal.coe_ennreal_le_coe_ennreal_iff.2 (biInf_le _ hz.1)) h)
 
+/-- **The Legendre transform at a gradient point.** Let `Λ` have convex real epigraph, never take
+the value `⊥` and satisfy `Λ 0 ≤ 0`. If `Λ η ≠ ⊤` and the real representative of `Λ` has gradient
+`y` at `η`, then `legendreRate Λ y = ⟪η, y⟫ - Λ η`. -/
+theorem coe_legendreRate_of_hasGradientAt {E : Type*} [NormedAddCommGroup E]
+    [InnerProductSpace ℝ E] [CompleteSpace E] {Λ : E → EReal} (hΛ0 : Λ 0 ≤ 0)
+    (hconv : Convex ℝ {p : E × ℝ | Λ p.1 ≤ p.2}) (hbot : ∀ t, Λ t ≠ ⊥) {η y : E} (hη : Λ η ≠ ⊤)
+    (hd : HasGradientAt (fun t ↦ (Λ t).toReal) y η) :
+    (legendreRate Λ y : EReal) = ⟪η, y⟫ - Λ η := by
+  have hy : y ∈ subdifferential (innerₗ E) Λ η := by
+    simpa only [hd.gradient] using
+      gradient_toReal_mem_subdifferential hconv hbot hη hd.differentiableAt
+  rw [coe_legendreRate hΛ0, fenchelConjugate_eq_of_mem_subdifferential _ hy, innerₗ_apply_apply]
+
 end TauCeti.Probability
 
 /-! ### The logarithmic moment generating function -/
@@ -342,6 +361,13 @@ integrable. -/
 theorem logMGF_eq_top_iff {t : E} :
     ν.logMGF t = ⊤ ↔ ¬Integrable (fun x ↦ Real.exp ⟪t, x⟫) ν := by
   rw [← logMGF_lt_top_iff, lt_top_iff_ne_top, not_not]
+
+/-- The real part of the logarithmic moment generating function is the logarithm of the Bochner
+integral of `exp ⟪t, ·⟫`. Both sides are `0` where the exponential moment is infinite. -/
+theorem toReal_logMGF (ν : Measure E) (t : E) :
+    (ν.logMGF t).toReal = Real.log (∫ x, Real.exp ⟪t, x⟫ ∂ν) := by
+  rw [logMGF_def, ENNReal.toReal_log, integral_eq_lintegral_of_nonneg_ae
+    (ae_of_all _ fun _ ↦ (Real.exp_pos _).le) (by fun_prop)]
 
 omit [OpensMeasurableSpace E] in
 /-- Where `exp ⟪t, ·⟫` is integrable for a nonzero measure, the logarithmic moment generating
@@ -508,10 +534,7 @@ infinite mass it is identically `⊤`; its real value is then `0` everywhere. -/
 theorem differentiable_toReal_logMGF [OpensMeasurableSpace E] [SecondCountableTopology E]
     {ν : Measure E} {K : ℝ} (hK : ∀ᵐ x ∂ν, ‖x‖ ≤ K) :
     Differentiable ℝ fun t ↦ (ν.logMGF t).toReal := by
-  have h (t : E) : (ν.logMGF t).toReal = Real.log (∫ x, Real.exp ⟪t, x⟫ ∂ν) := by
-    rw [logMGF_def, ENNReal.toReal_log, integral_eq_lintegral_of_nonneg_ae
-      (ae_of_all _ fun _ ↦ (Real.exp_pos _).le) (by fun_prop)]
-  simp only [h]
+  simp only [toReal_logMGF]
   by_cases hν : IsFiniteMeasure ν
   swap
   · have h₀ (t : E) : ∫ x, Real.exp ⟪t, x⟫ ∂ν = 0 :=

@@ -161,24 +161,21 @@ theorem isExposedPoint_legendreRate_of_hasGradientAt (hΛ0 : Λ 0 ≤ 0)
     IsExposedPoint (legendreRate Λ) y η := by
   have hbot (t : E) : Λ t ≠ ⊥ := (bot_lt_of_convex_epigraph hconv hη hηbot t).ne'
   have hηD : Λ η ≠ ⊤ := lt_top_iff_ne_top.1 (interior_subset hη)
-  -- The gradient is a subgradient, so the transform at `y` is `⟪η, y⟫ - Λ η`.
-  have hy : y ∈ subdifferential (innerₗ E) Λ η := by
-    simpa only [hd.gradient] using
-      gradient_toReal_mem_subdifferential hconv hbot hηD hd.differentiableAt
   set c := (Λ η).toReal
   have hc : Λ η = c := (EReal.coe_toReal hηD (hbot η)).symm
   have hIy : (⟪η, y⟫ : EReal) - legendreRate Λ y = c := by
-    rw [coe_legendreRate hΛ0, fenchelConjugate_eq_of_mem_subdifferential _ hy]
-    simp only [innerₗ_apply_apply, hc, ← EReal.coe_sub, sub_sub_cancel]
+    rw [coe_legendreRate_of_hasGradientAt hΛ0 hconv hbot hηD hd]
+    simp only [hc, ← EReal.coe_sub, sub_sub_cancel]
   refine isExposedPoint_iff.2 fun x hx ↦ ?_
   rw [hIy]
   -- Some `⟪t, x⟫ - Λ t` exceeds `⟪η, x⟫ - c`: otherwise `x` would be a second subgradient at
   -- `η`, where `Λ` is differentiable. It bounds the transform at `x` from below.
   obtain ⟨t, ht⟩ : ∃ t, ((⟪η, x⟫ - c : ℝ) : EReal) < ⟪t, x⟫ - Λ t := by
     by_contra! h
-    exact hx <| subsingleton_subdifferential_of_differentiableAt
-      (eventually_of_mem (mem_interior_iff_mem_nhds.1 hη) fun _ h ↦ h.ne) hd.differentiableAt
-      ((mem_subdifferential_iff_forall_sub_le (innerₗ E) hc).2 h) hy
+    have hxη := (mem_subdifferential_iff_forall_sub_le (innerₗ E) hc).2 h
+    rw [subdifferential_eq_singleton_of_hasGradientAt hconv hbot
+      (eventually_of_mem (mem_interior_iff_mem_nhds.1 hη) fun _ h ↦ h.ne) hd] at hxη
+    exact hx hxη
   have htI := (sub_le_coe_legendreRate Λ t x).trans_lt' ht
   simpa only [← EReal.coe_sub, sub_sub_cancel] using
     EReal.sub_lt_sub_of_le_of_gt (le_refl (⟪η, x⟫ : EReal)) htI (EReal.coe_ne_top _)
