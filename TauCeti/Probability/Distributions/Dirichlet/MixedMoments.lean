@@ -5,6 +5,7 @@ Authors: Codex
 -/
 module
 
+public import Mathlib.Data.Nat.Choose.Multinomial
 public import TauCeti.Probability.Distributions.Dirichlet.Density
 
 /-!
@@ -21,6 +22,10 @@ normalizing, is the Dirichlet law with the shifted concentrations times the mixe
 (`TauCeti.Probability.withDensity_prod_pow_dirichletMeasure`) this is the Dirichlet prior times a
 multinomial likelihood, up to the multinomial coefficient: the Dirichlet law is conjugate to the
 multinomial law.
+
+For the uniform law on the simplex, whose concentrations are all `1`, the natural mixed moment with
+exponents `k` of sum `n` on `m` coordinates is the inverse of `(n + m - 1).choose (m - 1)` times the
+multinomial coefficient of `k` (`TauCeti.Probability.integral_prod_pow_dirichletMeasure_one`).
 
 The computation uses `dirichletMeasure_eq_map_withDensity_dirichletChartPDF`: multiplication
 by a monomial shifts the exponents in the chart density, and the shifted density has mass one, so
@@ -209,6 +214,36 @@ theorem integral_prod_pow_dirichletMeasure {a : ι → ℝ} (ha : ∀ i, 0 < a i
         ∏ i, Real.Gamma (a i + k i) / Real.Gamma (a i) := by
   simpa only [Real.rpow_natCast] using integral_prod_rpow_dirichletMeasure ha
     (q := fun i ↦ (k i : ℝ)) (fun i ↦ add_pos_of_pos_of_nonneg (ha i) (Nat.cast_nonneg _))
+
+/-- **Natural mixed moments of the uniform law on the simplex.** On `m = Fintype.card ι` coordinates
+and for exponents `k` with sum `n`, the integral of `∏ i, x i ^ k i` is the inverse of
+`(n + m - 1).choose (m - 1) * Nat.multinomial univ k`, that is
+`(m - 1)! * ∏ i, (k i)! / (n + m - 1)!`. -/
+theorem integral_prod_pow_dirichletMeasure_one (k : ι → ℕ) :
+    ∫ x, (∏ i, x i ^ k i) ∂dirichletMeasure (fun _ : ι ↦ (1 : ℝ)) =
+      ((∑ i, k i + Fintype.card ι - 1).choose (Fintype.card ι - 1) *
+        Nat.multinomial Finset.univ k : ℝ)⁻¹ := by
+  obtain ⟨m, hm⟩ := Nat.exists_eq_succ_of_ne_zero (Fintype.card_ne_zero (α := ι))
+  have hk : (∏ i, ((k i).factorial : ℝ)) * Nat.multinomial Finset.univ k =
+      (∑ i, k i).factorial := mod_cast Nat.multinomial_spec Finset.univ k
+  have hc : ((∑ i, k i + m).choose m : ℝ) * (∑ i, k i).factorial * m.factorial =
+      (∑ i, k i + m).factorial := mod_cast Nat.add_choose_mul_factorial_mul_factorial _ _
+  have hΓ : Real.Gamma (m + 1 + ∑ i, (k i : ℝ)) = (∑ i, k i + m).factorial := by
+    rw [← Real.Gamma_nat_eq_factorial]
+    congr 1
+    push_cast
+    ring
+  rw [integral_prod_pow_dirichletMeasure fun _ ↦ one_pos]
+  simp only [Finset.sum_const, Finset.card_univ, hm, Nat.succ_eq_add_one, nsmul_eq_mul, mul_one,
+    hΓ, Real.Gamma_one, div_one, add_comm (1 : ℝ), Real.Gamma_nat_eq_factorial, Nat.cast_add_one,
+    ← add_assoc, Nat.add_sub_cancel, ← hc, ← hk]
+  have h₁ : ((∑ i, k i + m).choose m : ℝ) ≠ 0 :=
+    Nat.cast_ne_zero.2 (Nat.choose_pos (Nat.le_add_left _ _)).ne'
+  have h₂ : (Nat.multinomial Finset.univ k : ℝ) ≠ 0 :=
+    Nat.cast_ne_zero.2 (Nat.multinomial_pos _ _).ne'
+  have h₃ : ∏ i, ((k i).factorial : ℝ) ≠ 0 :=
+    Finset.prod_ne_zero_iff.2 fun i _ ↦ by positivity
+  field_simp
 
 omit [Nonempty ι] in
 /-- Weighting a Dirichlet law by a natural mixed power `∏ i, x i ^ k i`, without normalizing,

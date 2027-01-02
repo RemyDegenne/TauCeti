@@ -68,6 +68,8 @@ import TauCeti.Data.Nat.Factorial.Basic
   type class of a count vector is most likely under its own empirical law. The maximal term is at
   least `N ^ N` divided by `(N + 1) ^ #s`, an upper bound on the number of vectors with
   total `N = ∑ i ∈ s, k i` (`Nat.pow_le_mul_multinomial_mul_prod_pow`).
+* For nonnegative `p` with `∑ i ∈ s, p i ≤ 1`, the term `multinomial s k * ∏ i ∈ s, p i ^ k i` is at
+  most `1` (`Nat.multinomial_mul_prod_pow_le_one`): it is a probability when the sum is `1`.
 * A multinomial coefficient of three parts is a product of two binomial coefficients
   (`Nat.multinomial_univ_three_eq_choose_mul_choose`).
 * Pascal's rule: unless all parts are `0`, a multinomial coefficient is the sum of those obtained
@@ -82,6 +84,12 @@ import TauCeti.Data.Nat.Factorial.Basic
 * R. P. Stanley, *Enumerative Combinatorics, Volume 1*, 2nd ed., Cambridge University Press, 2012,
   §1.2, (1.23) (p. 27 of the author's version of 15 July 2011), for the maps with prescribed fibre
   sizes.
+
+## Provenance
+
+Adapted from LMLExplore (https://github.com/LeanMachineLearning/LMLExplore), commit
+`cfea14054091173f5a8178327b47a4b3918f5b0e`, Apache 2.0, Copyright (c) 2026 LMLExplore contributors:
+file `LMLExplore/Data/Nat/Choose/Bounds.lean`, declaration `Nat.multinomial_mul_prod_pow_le_one`.
 -/
 
 public section
@@ -330,6 +338,29 @@ theorem multinomial_mul_prod_pow_le {ι : Type*} (s : Finset ι) {k l : ι → �
           rw [prod_mul_distrib]
           ring
 
+
+/-- **A multinomial probability is at most one.** For `p` nonnegative on `s` with
+`∑ i ∈ s, p i ≤ 1`, `multinomial s k * ∏ i ∈ s, p i ^ k i ≤ 1`. If `p` has sum `1`, the left side is
+the probability that `∑ i ∈ s, k i` independent letters with law `p` have count vector `k`. -/
+theorem multinomial_mul_prod_pow_le_one {R ι : Type*} [CommSemiring R] [PartialOrder R]
+    [IsOrderedRing R] (s : Finset ι) (k : ι → ℕ) {p : ι → R} (hp₀ : ∀ i ∈ s, 0 ≤ p i)
+    (hp₁ : ∑ i ∈ s, p i ≤ 1) : (multinomial s k : R) * ∏ i ∈ s, p i ^ k i ≤ 1 := by
+  classical
+  -- The counts `k`, set to `0` outside `s`, index a term of the multinomial expansion.
+  have hk (i) (hi : i ∈ s) : (if i ∈ s then k i else 0) = k i := ite_eq_left hi
+  have hmem : (fun i ↦ if i ∈ s then k i else 0) ∈ piAntidiag s (∑ i ∈ s, k i) :=
+    mem_piAntidiag.2 ⟨sum_congr rfl hk, fun i hi ↦ by_contra fun h ↦ hi (ite_eq_right h)⟩
+  calc (multinomial s k : R) * ∏ i ∈ s, p i ^ k i
+      = multinomial s (fun i ↦ if i ∈ s then k i else 0) *
+          ∏ i ∈ s, p i ^ (if i ∈ s then k i else 0) := by
+        rw [multinomial_congr hk]
+        exact congrArg _ (prod_congr rfl fun i hi ↦ by rw [hk i hi])
+    _ ≤ ∑ l ∈ piAntidiag s (∑ i ∈ s, k i), (multinomial s l : R) * ∏ i ∈ s, p i ^ l i :=
+        single_le_sum (f := fun l ↦ (multinomial s l : R) * ∏ i ∈ s, p i ^ l i)
+          (fun l _ ↦ mul_nonneg (Nat.cast_nonneg _)
+            (prod_nonneg fun i hi ↦ pow_nonneg (hp₀ i hi) _)) hmem
+    _ = (∑ i ∈ s, p i) ^ ∑ i ∈ s, k i := (sum_pow_eq_sum_piAntidiag _ _ _).symm
+    _ ≤ 1 := pow_le_one₀ (sum_nonneg hp₀) hp₁
 
 /-- The term indexed by `k` in the multinomial expansion of `N ^ N` for `N = ∑ i ∈ s, k i`
 is maximal. There are at most `(N + 1) ^ #s` count vectors on `s` with total `N`, so multiplying

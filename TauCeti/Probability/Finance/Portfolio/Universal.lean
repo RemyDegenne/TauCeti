@@ -6,6 +6,9 @@ Authors: Bastiaan J Braams
 module
 
 public import TauCeti.Probability.Distributions.Dirichlet.Basic
+import TauCeti.Analysis.SpecialFunctions.Log.Limits
+import TauCeti.Data.Nat.Choose.Multinomial
+import TauCeti.Probability.Distributions.Dirichlet.MixedMoments
 import TauCeti.Probability.Distributions.Dirichlet.Support
 
 /-!
@@ -45,20 +48,45 @@ weighted by the wealth `crpWealth x n b` they earned in the first `n` periods.
 * `TauCeti.universalPortfolio_mem_simplex`: for price relatives that are nonnegative in the
   periods before `n` and positive universal wealth after `n` periods, the universal portfolio of
   period `n` is a portfolio.
+* `TauCeti.crpWealth_le_choose_mul_universalWealth`: **Cover's bound**. On `m` assets and for price
+  relatives that are nonnegative in the periods before `n`, the wealth `crpWealth x n b` of every
+  portfolio `b` is at most `(n + m - 1).choose (m - 1) * universalWealth x n`.
+* `TauCeti.log_crpWealth_div_universalWealth_le`,
+  `TauCeti.eventually_log_crpWealth_div_universalWealth_div_le`: the logarithm of the ratio of the
+  two wealths is at most `(m - 1) * log (n + 1)`, so for nonnegative price relatives the growth rate
+  of the universal portfolio is asymptotically at least that of every constant rebalanced portfolio,
+  uniformly in `b` (Cover's universality).
+
+## Implementation notes
+
+The proof of Cover's bound goes through types. Both wealths expand as sums over the words
+`w : Fin n → ι` that choose one asset per period, and the bound holds term by term: if the word has
+counts `k`, then `∏ j, b j ^ k j` is at most `1 / multinomial k`, and its average under the uniform
+law on the simplex is `1 / ((n + m - 1).choose (m - 1) * multinomial k)`. Blum and Kalai instead
+compare `b` with the portfolios near it, whose uniform probability is a volume.
 
 ## References
 
 * T. M. Cover, *Universal portfolios*, Mathematical Finance 1 (1991), 1–29, equation (3), p. 3,
-  and Lemma 1, p. 6.
+  equation (7), p. 3, and Lemma 1, p. 6.
 * A. Blum and A. Kalai, *Universal portfolios with and without transaction costs*, Machine
-  Learning 35 (1999), 193–205, equation (1), p. 5.
+  Learning 35 (1999), 193–205, equation (1), p. 5, and Theorem 1, p. 5.
+
+## Provenance
+
+Adapted from LMLExplore (https://github.com/LeanMachineLearning/LMLExplore), commit
+`cfea14054091173f5a8178327b47a4b3918f5b0e`, Apache 2.0, Copyright (c) 2026 LMLExplore contributors:
+file `LMLExplore/OnlineLearning/UniversalPortfolio.lean`, declaration
+`portfolioWealth_const_le_choose_mul_portfolioWealth_dirichletMeasurePi_one`,
+for Cover's bound, stated there for the wealth of a sequence of portfolios given by its equations.
 -/
 
 public section
 
 noncomputable section
 
-open MeasureTheory Finset Matrix TauCeti.Probability
+open MeasureTheory Filter Finset Matrix TauCeti.Probability
+open scoped Topology
 
 namespace TauCeti
 
@@ -221,5 +249,89 @@ theorem universalPortfolio_mem_simplex {x : ℕ → ι → ℝ} {n : ℕ} (hx : 
     refine integral_congr_ae ?_
     filter_upwards [ae_sum_eq_one_dirichletMeasure] with b hb
     rw [← sum_mul, hb, one_mul]
+
+/-! ### Cover's bound -/
+
+/-- **Expansion of the constant rebalanced wealth over words.** The wealth after `n` periods is the
+sum over the words `w : Fin n → ι`, which choose one asset per period, of the product of the chosen
+price relatives times `∏ j, b j ^ k j`, where `k j` is the number of periods in which `w` chooses
+`j`. -/
+theorem crpWealth_eq_sum [DecidableEq ι] (x : ℕ → ι → ℝ) (n : ℕ) (b : ι → ℝ) :
+    crpWealth x n b =
+      ∑ w : Fin n → ι, (∏ j, b j ^ #{i : Fin n | w i = j}) * ∏ i : Fin n, x i (w i) := by
+  simp only [crpWealth_def, prod_range, dotProduct, prod_univ_sum, Fintype.piFinset_univ,
+    prod_mul_distrib]
+  refine sum_congr rfl fun w _ ↦ congrArg (· * _) ?_
+  exact (prod_fiberwise' univ w b).symm.trans (prod_congr rfl fun j _ ↦ prod_const _)
+
+/-- On `m = Fintype.card ι` assets and for exponents `k` with sum `n`, the monomial
+`∏ j, b j ^ k j` of a portfolio `b` is at most `(n + m - 1).choose (m - 1)` times its average under
+the uniform law on the simplex. -/
+theorem prod_pow_le_choose_mul_integral_prod_pow_uniformSimplex {b : ι → ℝ} (hb : b ∈ simplex ι)
+    (k : ι → ℕ) :
+    ∏ j, b j ^ k j ≤ (∑ j, k j + Fintype.card ι - 1).choose (Fintype.card ι - 1) *
+      ∫ y, (∏ j, y j ^ k j) ∂uniformSimplex ι := by
+  have : Nonempty ι := nonempty_of_mem_simplex hb
+  have hc : ((∑ j, k j + Fintype.card ι - 1).choose (Fintype.card ι - 1) : ℝ) ≠ 0 :=
+    Nat.cast_ne_zero.2 (Nat.choose_pos (by omega)).ne'
+  rw [integral_prod_pow_dirichletMeasure_one, mul_inv, mul_inv_cancel_left₀ hc, ← one_div,
+    le_div_iff₀' (Nat.cast_pos.2 (Nat.multinomial_pos _ _))]
+  exact Nat.multinomial_mul_prod_pow_le_one univ k (fun j _ ↦ (mem_simplex_iff.1 hb).1 j)
+    (mem_simplex_iff.1 hb).2.le
+
+/-- **Cover's bound.** On `m = Fintype.card ι` assets and a market sequence with nonnegative price
+relatives in the periods before `n`, the wealth after `n` periods of every constant rebalanced
+portfolio `b` is at most `(n + m - 1).choose (m - 1)` times the universal wealth. -/
+theorem crpWealth_le_choose_mul_universalWealth {x : ℕ → ι → ℝ} {n : ℕ}
+    (hx : ∀ i < n, ∀ j, 0 ≤ x i j) {b : ι → ℝ} (hb : b ∈ simplex ι) :
+    crpWealth x n b ≤
+      (n + Fintype.card ι - 1).choose (Fintype.card ι - 1) * universalWealth x n := by
+  classical
+  simp only [universalWealth_def, crpWealth_eq_sum]
+  rw [integral_finsetSum _ fun w _ ↦ (integrable_prod_pow_dirichletMeasure _ _).mul_const _,
+    mul_sum]
+  refine sum_le_sum fun w _ ↦ ?_
+  rw [integral_mul_const, ← mul_assoc]
+  refine mul_le_mul_of_nonneg_right ?_ (prod_nonneg fun i _ ↦ hx i i.isLt _)
+  have hw : ∑ j, #{i : Fin n | w i = j} = n := by
+    simpa using (card_eq_sum_card_fiberwise (f := w) (s := univ) (t := univ) (by simp)).symm
+  simpa only [hw] using
+    prod_pow_le_choose_mul_integral_prod_pow_uniformSimplex hb fun j ↦ #{i : Fin n | w i = j}
+
+/-- On `m = Fintype.card ι` assets and a market sequence with nonnegative price relatives in the
+periods before `n`, the logarithm of the ratio of the wealth of a constant rebalanced portfolio to
+the universal wealth is at most `(m - 1) * log (n + 1)`. If one of the two wealths is `0`, the
+logarithm has the junk value `0`. -/
+theorem log_crpWealth_div_universalWealth_le {x : ℕ → ι → ℝ} {n : ℕ}
+    (hx : ∀ i < n, ∀ j, 0 ≤ x i j) {b : ι → ℝ} (hb : b ∈ simplex ι) :
+    Real.log (crpWealth x n b / universalWealth x n) ≤
+      (Fintype.card ι - 1) * Real.log (n + 1) := by
+  have : Nonempty ι := nonempty_of_mem_simplex hb
+  have hU := universalWealth_nonneg hx
+  rw [← Nat.cast_pred Fintype.card_pos, ← Real.log_pow]
+  rcases (div_nonneg (crpWealth_nonneg hx (mem_simplex_iff.1 hb).1) hU).eq_or_lt with h | h
+  · rw [← h, Real.log_zero]
+    exact Real.log_nonneg (one_le_pow₀ (by simp))
+  refine Real.log_le_log h (div_le_of_le_mul₀ hU (by positivity) ?_)
+  refine (crpWealth_le_choose_mul_universalWealth hx hb).trans (mul_le_mul_of_nonneg_right ?_ hU)
+  rw [Nat.add_sub_assoc Fintype.card_pos]
+  exact_mod_cast Nat.choose_add_le_add_one_pow _ _
+
+/-- **Universality of Cover's portfolio.** On a market sequence with nonnegative price relatives,
+for every `ε > 0` and all large `n`, the growth rate `log (crpWealth x n b) / n` of every constant
+rebalanced portfolio `b` exceeds that of the universal portfolio by at most `ε`, where `n` does not
+depend on `b`. The difference of the two rates is written as the logarithm of a ratio, which has the
+junk value `0` if one of the two wealths is `0`. -/
+theorem eventually_log_crpWealth_div_universalWealth_div_le {x : ℕ → ι → ℝ}
+    (hx : ∀ i j, 0 ≤ x i j) {ε : ℝ} (hε : 0 < ε) :
+    ∀ᶠ n : ℕ in atTop, ∀ b ∈ simplex ι,
+      Real.log (crpWealth x n b / universalWealth x n) / n ≤ ε := by
+  have h : Tendsto (fun n : ℕ ↦ (Fintype.card ι - 1) * Real.log (n + 1) / n) atTop (𝓝 0) := by
+    simpa [mul_div_assoc] using (Real.tendsto_log_add_one_div_atTop.comp
+      tendsto_natCast_atTop_atTop).const_mul (Fintype.card ι - 1 : ℝ)
+  filter_upwards [h.eventually_le_const hε] with n hn b hb
+  refine le_trans ?_ hn
+  gcongr
+  exact log_crpWealth_div_universalWealth_le (fun i _ ↦ hx i) hb
 
 end TauCeti
