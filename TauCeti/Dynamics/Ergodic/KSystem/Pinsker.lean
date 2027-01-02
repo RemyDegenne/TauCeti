@@ -111,6 +111,7 @@ private theorem indepFun_of_partitionEntropyRate_eq_zero [IsProbabilityMeasure �
           rw [nonpos_iff_eq_zero.1 ((partitionEntropyRate_iterate_le he ha
             (k := m + (N + 1)) (by omega)).trans_eq (by rw [hz, mul_zero])), zero_add]
   refine indepFun_of_countablePartitionEntropy_pair_eq_add hbm ha
+    (countablePartitionEntropy_ne_top μ b) (countablePartitionEntropy_ne_top μ a)
     (le_antisymm (countablePartitionEntropy_pair_le_add hbm ha) ?_)
   rw [countablePartitionEntropy_pair_eq_add hbm, add_comm]
   gcongr
